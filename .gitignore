@@ -4,3 +4,13 @@
 __pycache__/
 argus-app
 
+# Secrets and credentials - DO NOT COMMIT
+bunny-shuffle/secrets/
+notebooks/gmail_setup.py
+notebooks/messages/setup.py
+notebooks/bunny_shuffle_sheets_fetcher.py
+bunny-shuffle/notebooks/sheets_fetcher.ipynb
+bunny-shuffle/notebooks/student_matcher.ipynb
+*.json.backup
+*credentials*.json
+*secret*.json
