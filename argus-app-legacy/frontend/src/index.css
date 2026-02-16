@@ -1,0 +1,1333 @@
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import url('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css');
+@import '/node_modules/react-grid-layout/css/styles.css';
+@import '/node_modules/react-resizable/css/styles.css';
+
+/* ==========================================================================
+   1. DESIGN TOKENS & GLOBALS
+   ========================================================================== */
+:root {
+  /* Brand Colors */
+  --cmx-purple: #973DDA;
+  --cmx-lilac:  #DBACFF;
+  --cmx-coral:  #FE6E4E;
+  --cmx-gold:   #CFC17F;
+
+  /* Neutrals */
+  --ink:  #212529;
+  --line: #e9ecef;
+  --chip: #f8f9fa;
+
+  /* Spacing & Layout */
+  --gap: 16px;
+  --radius: 8px;
+  
+  /* Dynamic Tile Variables (Set by TileWrapper) */
+  --tile-accent: var(--cmx-purple);
+  --accent-alpha: 8%;
+  --accent-bd:    50%;
+}
+
+body {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: #f3f4f6;
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   2. TOP NAVIGATION BAR (Legacy Port)
+   ========================================================================== */
+.topbar {
+  display: flex; 
+  align-items: center; 
+  gap: 16px;
+  padding: 10px 16px; 
+  background: #fff; 
+  border-bottom: 1px solid var(--line);
+  border-image: linear-gradient(90deg, var(--cmx-purple), var(--cmx-lilac)) 1;
+  border-bottom-width: 2px;
+  height: 56px;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+
+.topbar .brand { 
+  font-weight: 700; 
+  letter-spacing: .5px; 
+  display: flex; 
+  align-items: center; 
+  gap: .5rem;
+  color: var(--ink);
+  text-decoration: none;
+  margin-right: 16px;
+}
+
+.topbar .brand .logo { 
+  width: 24px; 
+  height: 24px; 
+  object-fit: contain; 
+}
+
+/* Tabs */
+.topbar .tabs { 
+  display: flex; 
+  gap: 6px; 
+  flex-wrap: wrap; 
+  margin-right: auto; 
+}
+
+.topbar .tabs .tab {
+  border: 1px solid #dee2e6; 
+  border-radius: 999px; 
+  padding: 6px 12px; 
+  background: #fff; 
+  color: #495057;
+  font-weight: 500; 
+  cursor: pointer; 
+  user-select: none;
+  font-size: 0.85rem;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  transition: all 0.15s ease;
+}
+
+.topbar .tabs .tab:hover {
+  background-color: #f8f9fa;
+  color: var(--ink);
+}
+
+.topbar .tabs .tab.active {
+  color: var(--cmx-purple);
+  border-color: var(--cmx-purple);
+  background: color-mix(in srgb, var(--cmx-purple) 12%, #fff);
+}
+
+/* Coding Quality dropdown mockup: toggle keeps tab pill look */
+.topbar .tabs .coding-quality-dropdown .dropdown-toggle.tab { border-radius: 999px; padding: 6px 12px; }
+
+/* User Section */
+.topbar .user-section {
+  display: flex; 
+  align-items: center; 
+  gap: 12px; 
+}
+
+.topbar .user-button {
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all .15s ease;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  color: #495057;
+  background: #fff;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.topbar .user-button:hover {
+  border-color: var(--cmx-purple);
+  color: var(--cmx-purple);
+  background: color-mix(in srgb, var(--cmx-purple) 12%, #fff);
+}
+
+.topbar .user-avatar {
+  width: 20px; 
+  height: 20px; 
+  background: #e9ecef; 
+  border-radius: 50%; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  color: #6c757d; 
+  font-size: 10px; 
+}
+
+.edit-mode-btn.active {
+  background-color: #fff8e1;
+  border-color: #ffecb3;
+  color: #b45309;
+}
+
+/* ==========================================================================
+   3. GRID & TILE SYSTEM
+   ========================================================================== */
+
+/* Grid Layout Background */
+.layout {
+  background: white;
+}
+
+/* Tile Container */
+.tile-card {
+  --tile-bc: color-mix(in srgb, var(--tile-accent) var(--accent-bd), var(--line));
+  background: white;
+  border-radius: var(--radius);
+  border: 1px solid var(--tile-bc);
+  box-shadow: none;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+/* EDIT MODE VISUAL CUES */
+.tile-card.edit-mode {
+  border: 2px dashed var(--cmx-purple); /* Obvious dashed border */
+  box-shadow: 0 4px 12px rgba(151, 61, 218, 0.15); /* Purple glow/shadow */
+  transform: scale(0.99); /* Slight shrink to show separation */
+}
+
+.tile-card.edit-mode .tile-header {
+  cursor: move; /* Explicit move cursor */
+  background-color: #faf5ff; /* Light purple tint for header */
+}
+
+/* Button-like icon style */
+.btn-icon-border {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px; /* Match badge height */
+  height: 26px;
+  border: 1px solid #dee2e6;
+  background-color: #fff;
+  border-radius: 6px; /* Match badge radius */
+  color: #6c757d;
+  transition: all 0.15s ease;
+  padding: 0;
+  line-height: 1; /* Ensure vertical center */
+}
+
+.btn-icon-border:hover {
+  border-color: var(--cmx-purple);
+  background-color: #faf5ff;
+  color: var(--cmx-purple);
+  box-shadow: 0 2px 4px rgba(151, 61, 218, 0.1);
+}
+
+.btn-icon-border i {
+  font-size: 13px; /* Slightly smaller for better optical centering */
+  display: block; /* Fix alignment issues */
+  margin-top: 1px; /* Optical adjustment */
+}
+
+/* Tile Header - The colored bar */
+.tile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  height: 42px; 
+  min-height: 42px;
+  border-bottom: 1px solid var(--line);
+  
+  /* Dynamic Tinting */
+  background-color: color-mix(in srgb, var(--tile-accent) var(--accent-alpha), white);
+  border-bottom-color: color-mix(in srgb, var(--tile-accent) var(--accent-bd), transparent);
+  
+  user-select: none;
+  font-size: 0.85rem;
+}
+
+.tile-header.cursor-grab { cursor: grab; }
+.tile-header.cursor-grab:active { cursor: grabbing; }
+
+.tile-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+}
+
+.tile-content {
+  flex-grow: 1;
+  overflow: hidden;
+  position: relative;
+  background: white;
+}
+
+/* React Grid Layout Overrides */
+.react-grid-item.react-grid-placeholder {
+  background: rgba(151, 61, 218, 0.1) !important;
+  border: 2px dashed var(--cmx-purple) !important;
+  border-radius: var(--radius);
+  opacity: 0.8;
+  z-index: 1;
+}
+
+.react-grid-item.resizing .tile-card {
+  box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
+  border-color: var(--cmx-purple);
+  z-index: 100;
+}
+
+/* Custom Resize Handle (Injected Component) */
+.custom-resize-handle {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  cursor: se-resize;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #adb5bd;
+  opacity: 0.5;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.8); /* Tiny background to ensure visibility over content */
+  border-radius: 4px;
+}
+
+.custom-resize-handle:hover {
+  color: var(--cmx-purple);
+  opacity: 1;
+  background: white;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.custom-resize-handle i {
+  font-size: 14px;
+  transform: rotate(90deg); /* Make arrow point SE */
+}
+
+/* Hide ALL resize handles by default */
+.react-resizable-handle {
+  display: none !important;
+}
+
+/* Only show resize handle when tile is in edit mode */
+.tile-card.edit-mode .react-resizable-handle {
+  display: flex !important;
+}
+
+/* Also hide custom handle when not in edit mode (extra safety) */
+.tile-card:not(.edit-mode) .custom-resize-handle {
+  display: none !important;
+}
+
+/* ==========================================================================
+   4. DATA FLOW BADGE
+   ========================================================================== */
+.data-flow-badge {
+  display: inline-block;
+  position: relative;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 12px;
+}
+
+.data-flow-badge .badge-btn {
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+  border: 1px solid #dee2e6;
+  background: #fff;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  height: 26px;
+}
+
+/* Badge Hover */
+.data-flow-badge .badge-btn:hover {
+  border-color: var(--cmx-purple);
+  background-color: #faf5ff;
+  box-shadow: 0 2px 4px rgba(151, 61, 218, 0.1);
+}
+
+.data-flow-badge .badge-btn:hover .badge-icon-section {
+  color: var(--cmx-purple);
+  background-color: #f3e8ff;
+}
+
+/* Icon Section */
+.badge-icon-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  background: #f8f9fa;
+  border-right: 1px solid #dee2e6;
+  color: #6c757d;
+  transition: inherit;
+}
+
+/* Text Section */
+.badge-text-section {
+  display: flex;
+  align-items: center;
+}
+
+/* Flow Sections (IN/OUT) */
+.flow-section {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 4px;
+  height: 100%;
+  white-space: nowrap;
+}
+
+.flow-section + .flow-section {
+  border-left: 1px solid #dee2e6;
+}
+
+.flow-section .label {
+  color: #adb5bd;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+
+.flow-section .count {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Active State */
+.flow-section.active {
+  background-color: white; /* Keep white */
+  color: var(--cmx-purple); /* Text color indicates active */
+}
+
+.flow-section.active .count {
+  color: var(--cmx-purple);
+  font-weight: 700;
+}
+
+/* Clear Button */
+.flow-clear-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-left: 4px;
+  color: #adb5bd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px; 
+  height: 16px;
+  border-radius: 50%;
+}
+
+.flow-clear-btn:hover {
+  background: rgba(0,0,0,0.1);
+  color: #dc3545;
+}
+
+/* Panel/Popover */
+.data-flow-panel {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  border: 1px solid #dee2e6;
+  min-width: 250px;
+  border-radius: 8px;
+}
+
+.data-flow-panel .popover-header {
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #dee2e6;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+/* Hide popover arrow for filter dropdowns */
+.popover-no-arrow .popover-arrow {
+  display: none !important;
+}
+
+/* ==========================================================================
+   5. MODALS
+   ========================================================================== */
+
+/* Wide modal variants */
+.modal-66w {
+  max-width: 66vw;
+  width: 66vw;
+}
+
+.modal-75w {
+  max-width: 75vw;
+  width: 75vw;
+}
+
+.modal-90w {
+  max-width: 90vw;
+  width: 90vw;
+}
+
+.modal-95w {
+  max-width: 95vw;
+  width: 95vw;
+}
+
+/* Rule Browse Modal - Tile-like styling */
+.rule-browse-modal .modal-content {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+/* Rule list items - alternating colors and hover */
+.rule-browse-modal .list-group-item:nth-child(odd) {
+  background-color: #fff;
+}
+
+.rule-browse-modal .list-group-item:nth-child(even) {
+  background-color: #fafbfc;
+}
+
+.rule-browse-modal .list-group-item:hover {
+  background-color: rgba(151, 61, 218, 0.04) !important;
+  cursor: pointer;
+}
+
+.rule-browse-modal .list-group-item.active {
+  background-color: rgba(151, 61, 218, 0.06) !important;
+}
+
+/* ==========================================================================
+   6. TILE CONTENT BARS (Legend & Info)
+   ========================================================================== */
+
+/* Legend Bar - Top bar within tile content
+   Shows summary stats, legends, or context information */
+.tile-legend-bar {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--line);
+  background-color: rgba(151, 61, 218, 0.04);
+  font-size: 11px;
+  gap: 12px;
+}
+
+.tile-legend-bar .legend-stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tile-legend-bar .legend-value {
+  font-weight: 600;
+  color: var(--cmx-purple);
+}
+
+.tile-legend-bar .legend-label {
+  color: #6c757d;
+}
+
+.tile-legend-bar .legend-divider {
+  color: #dee2e6;
+}
+
+/* Info Bar - Bottom bar within tile content
+   Shows instructions (italic), hover info, or selection details */
+.tile-info-tooltip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  min-height: 32px;
+  border-top: 1px solid var(--line);
+  background-color: rgba(151, 61, 218, 0.04);
+  font-size: 11px;
+  color: #6c757d;
+}
+
+/* Default instruction text is italic and centered */
+.tile-info-tooltip-bar .info-instruction {
+  font-style: italic;
+}
+
+/* Active/hover state - darker text, not italic */
+.tile-info-tooltip-bar.info-active {
+  background-color: rgba(151, 61, 218, 0.08);
+}
+
+.tile-info-tooltip-bar.info-active .info-instruction {
+  font-style: normal;
+  color: var(--ink);
+}
+
+/* Warning state - gold tint when dirty */
+.tile-info-tooltip-bar.info-warning {
+  background-color: rgba(207, 193, 127, 0.15); /* cmx-gold at 15% */
+  border-top-color: var(--cmx-gold);
+}
+
+.tile-info-tooltip-bar.info-warning .info-instruction {
+  color: #6b5a42; /* Dark gold/brown for text */
+}
+
+.tile-info-tooltip-bar .info-value {
+  font-weight: 600;
+  color: var(--cmx-purple);
+}
+
+/* ==========================================================================
+   7. CURATOR ROUTER TILE
+   ========================================================================== */
+
+/* Tab navigation - same styling as legend bar */
+.router-tabs {
+  display: flex;
+  background-color: rgba(151, 61, 218, 0.04);
+  border-bottom: 1px solid var(--line);
+  min-height: 32px;
+}
+
+.router-tab {
+  flex: 1;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  font-size: 0.75rem;
+  color: #6c757d;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s;
+}
+
+.router-tab:hover {
+  color: var(--ink);
+}
+
+.router-tab.active {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--cmx-purple);
+}
+
+/* Section labels */
+.router-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #6c757d;
+  margin-bottom: 6px;
+}
+
+/* Ticket display */
+/* Ticket field - unified input with action */
+.router-ticket-field {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #f9fafb;
+  overflow: hidden;
+}
+
+.router-ticket-value {
+  flex: 1;
+  padding: 8px 12px;
+  font-family: 'SF Mono', 'Consolas', monospace;
+  font-size: 0.85rem;
+  color: #6b7280;
+  background: transparent;
+  border: none;
+}
+
+.router-ticket-value.is-new {
+  color: #059669;
+  background: linear-gradient(to right, rgba(16, 185, 129, 0.05), transparent);
+}
+
+.router-ticket-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 8px 10px;
+  border: none;
+  border-left: 1px solid var(--line);
+  background: #fff;
+  transition: all 0.15s;
+}
+
+.router-ticket-action:hover {
+  color: var(--cmx-purple);
+  background: rgba(139, 92, 246, 0.08);
+}
+
+/* Title input */
+.router-title {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.router-title:focus {
+  outline: none;
+  border-color: var(--cmx-purple);
+  box-shadow: 0 0 0 2px rgba(151, 61, 218, 0.1);
+}
+
+.router-title::placeholder {
+  color: #9ca3af;
+  font-weight: 400;
+}
+
+/* Description textarea */
+.router-description {
+  width: 100%;
+  min-height: 60px;
+  max-height: 120px;
+  padding: 8px 10px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fafafa;
+  resize: vertical;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.router-description:focus {
+  outline: none;
+  border-color: var(--cmx-purple);
+  background: #fff;
+}
+
+.router-description::placeholder {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+/* Conditions list container */
+.router-conditions {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fafafa;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.router-conditions-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #6c757d;
+}
+
+/* Condition row */
+.router-condition {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid #f0f0f0;
+  min-height: 36px;
+}
+
+.router-condition:last-child {
+  border-bottom: none;
+}
+
+.router-condition-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  padding: 6px 10px;
+  min-width: 0;
+}
+
+/* Filter pills */
+.router-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.router-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 0.6rem;
+  font-weight: 500;
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+  border-radius: 3px;
+  max-width: 70px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.router-pill.all {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+/* Case count (editable) */
+.router-count {
+  font-size: 0.7rem;
+  color: #6c757d;
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+  min-width: 30px;
+  text-align: center;
+}
+
+.router-count:hover {
+  background: #f3f4f6;
+}
+
+.router-count-input {
+  width: 50px;
+  font-size: 0.7rem;
+  padding: 2px 4px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+/* Action buttons - full height segments */
+.router-actions {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  border-left: 1px solid #f0f0f0;
+}
+
+.router-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  border-left: 1px solid #f0f0f0;
+}
+
+.router-action-btn:first-child {
+  border-left: none;
+}
+
+.router-action-btn:hover {
+  background: #f3f4f6;
+  color: #6c757d;
+}
+
+.router-action-btn.delete:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.router-action-btn.run:hover {
+  background: #f0fdf4;
+  color: #16a34a;
+}
+
+/* Footer buttons */
+.router-footer {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.router-footer .btn {
+  font-size: 0.72rem;
+  padding: 5px 10px;
+  flex: 1 1 auto;
+  min-width: 0; /* Allow text to shrink */
+  white-space: nowrap;
+}
+
+/* Highlight primary action */
+.router-footer .btn-primary {
+  flex: 1.2 1 auto; /* Slightly larger */
+}
+
+/* ============================================
+   ROUTER BUTTON STYLES - EXECUTE ALL & UPDATE JIRA
+   ============================================ */
+
+/* UPDATE JIRA - Gold border when dirty */
+.router-btn-gold {
+  background: transparent !important;
+  border: 1px solid #CFC17F !important;
+  color: #8b7355 !important;
+}
+.router-btn-gold:hover {
+  background: rgba(207, 193, 127, 0.15) !important;
+}
+
+/* EXECUTE ALL - Purple border */
+.router-btn-purple {
+  background: transparent !important;
+  border: 1px solid #973DDA !important;
+  color: #973DDA !important;
+}
+.router-btn-purple:hover {
+  background: rgba(151, 61, 218, 0.12) !important;
+}
+.router-btn-purple[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.router-btn-purple[aria-disabled="true"]:hover {
+  background: transparent !important;
+}
+
+/* Select dropdowns */
+.router-select {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: #374151;
+  cursor: pointer;
+}
+
+.router-select:focus {
+  outline: none;
+  border-color: var(--cmx-purple);
+  box-shadow: 0 0 0 2px rgba(151, 61, 218, 0.1);
+}
+
+/* Global conditions container */
+.router-global-conditions {
+  background: rgba(151, 61, 218, 0.03);
+  border: 1px solid rgba(151, 61, 218, 0.1);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+/* Date range inputs */
+.router-date-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.router-date-input {
+  flex: 1;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: #374151;
+}
+
+.router-date-input:focus {
+  outline: none;
+  border-color: var(--cmx-purple);
+}
+
+.router-date-separator {
+  font-size: 0.7rem;
+  color: #9ca3af;
+}
+
+/* Global filters (auto-extracted) */
+.router-global-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.router-global-pill {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  background: rgba(151, 61, 218, 0.08);
+  border: 1px solid rgba(151, 61, 218, 0.15);
+  border-radius: 4px;
+  color: #6b21a8;
+}
+
+.router-global-pill strong {
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   8. CHARTS & VISUALIZATIONS
+   ========================================================================== */
+
+/* Default brush selection (purple) */
+.brush .selection {
+  fill: #973DDA;
+  fill-opacity: 0.15;
+  stroke: #973DDA;
+  stroke-width: 1px;
+}
+
+/* E/M Analytics Brush Styles - Gold border with gold fill */
+.brush-scatter .selection,
+.brush-x .selection,
+.brush-y .selection {
+  fill: var(--cmx-gold, #CFC17F);
+  fill-opacity: 0.2;
+  stroke: var(--cmx-gold, #CFC17F);
+  stroke-width: 2px;
+}
+
+/* Hide brush handles - just show a simple rectangle */
+.brush-x .handle,
+.brush-y .handle,
+.brush-scatter .handle {
+  display: none;
+}
+
+/* Overlay cursor styles */
+.brush-x .overlay {
+  cursor: ew-resize;
+}
+
+.brush-y .overlay {
+  cursor: ns-resize;
+}
+
+.brush-scatter .overlay {
+  cursor: crosshair;
+}
+
+/* ==========================================================================
+   9. UTILITY CLASSES
+   ========================================================================== */
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+/* Curator Case Table */
+.curator-case-table tbody tr.cursor-pointer:hover {
+  background-color: rgba(151, 61, 218, 0.05);
+}
+
+.curator-case-table tbody tr.table-primary.cursor-pointer:hover {
+  background-color: rgba(151, 61, 218, 0.15);
+}
+
+/* Curator Basket Accordion */
+.basket-conditions {
+  /* Smooth scrolling for condition list */
+}
+
+.basket-condition-item {
+  transition: background-color 0.15s ease;
+}
+
+.basket-condition-header:hover {
+  background-color: rgba(151, 61, 218, 0.05) !important;
+}
+
+.basket-condition-cases table {
+  border-collapse: collapse;
+}
+
+.basket-condition-cases table th,
+.basket-condition-cases table td {
+  padding: 4px 8px;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.basket-condition-cases table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Router Condition - Locked badge */
+.router-locked-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.6rem;
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.1);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 500;
+}
+
+.router-locked-badge i {
+  font-size: 0.5rem;
+}
+
+/* Router Action Buttons - subtle purple hover */
+.router-action-btn.fetch {
+  color: #6b7280;
+}
+
+.router-action-btn.fetch:hover {
+  color: var(--cmx-purple);
+  background: rgba(151, 61, 218, 0.08);
+}
+
+.router-action-btn.run {
+  color: #6b7280;
+}
+
+.router-action-btn.run:hover {
+  color: var(--cmx-purple);
+  background: rgba(151, 61, 218, 0.08);
+}
+
+.router-action-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.router-action-btn:disabled:hover {
+  background: transparent;
+  color: inherit;
+}
+
+/* Basket Case Lock Status */
+.basket-case-locked {
+  color: #d97706;
+  font-size: 0.7rem;
+}
+
+.basket-case-unlocked {
+  color: #9ca3af;
+  font-size: 0.7rem;
+}
+
+.basket-case-lock-btn {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+.basket-case-lock-btn:hover {
+  opacity: 1;
+}
+
+
+/* Basket - locked case row highlight */
+.basket-case-locked-row {
+  background: rgba(217, 119, 6, 0.05);
+}
+
+/* Info bar - selection count */
+.info-bar-selection {
+  font-weight: 500;
+  color: var(--cmx-purple);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SUNBURST CONTEXT MENU
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.sunburst-context-menu {
+  animation: contextMenuFadeIn 0.1s ease-out;
+}
+
+@keyframes contextMenuFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sunburst-context-menu .btn:hover {
+  filter: brightness(0.95);
+}
+
+.sunburst-context-menu .dropdown-item:hover {
+  background-color: rgba(151, 61, 218, 0.05);
+}
+
+.sunburst-context-menu hr {
+  border-color: #e5e7eb;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FETCH LOADING ANIMATION
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.fetch-loading-animation {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fetch-ring {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border: 3px solid rgba(151, 61, 218, 0.1);
+  border-top-color: var(--cmx-purple);
+  border-radius: 50%;
+  animation: fetchSpin 1s linear infinite;
+}
+
+.fetch-icon {
+  font-size: 1.8rem;
+  color: var(--cmx-purple);
+  animation: fetchPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes fetchSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes fetchPulse {
+  0%, 100% { 
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% { 
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONDITION ACTION ROW (unified style - used in both Router and Sunburst)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.condition-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.condition-action-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.condition-action-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.condition-action-pill {
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.condition-action-pill-all {
+  background: #f3f4f6;
+  color: #6b7280;
+  border: 1px solid #d1d5db;
+}
+
+.condition-action-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #374151;
+  min-width: 30px;
+  text-align: center;
+}
+
+.condition-action-count-input {
+  width: 55px;
+  padding: 2px 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  color: #374151;
+}
+
+.condition-action-count-input:focus {
+  outline: none;
+  border-color: var(--cmx-purple);
+  box-shadow: 0 0 0 2px rgba(151, 61, 218, 0.1);
+}
+
+.condition-action-buttons {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.condition-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 1rem;
+}
+
+.condition-action-btn:hover:not(:disabled) {
+  background: rgba(151, 61, 218, 0.08);
+  color: var(--cmx-purple);
+}
+
+.condition-action-btn.add:hover:not(:disabled) {
+  background: rgba(151, 61, 218, 0.08);
+  color: var(--cmx-purple);
+}
+
+.condition-action-btn.fetch:hover:not(:disabled) {
+  background: rgba(254, 110, 78, 0.08);
+  color: var(--cmx-coral);
+}
+
+.condition-action-btn.run:hover:not(:disabled) {
+  background: rgba(207, 193, 127, 0.15);
+  color: #a69a5a;
+}
+
+.condition-action-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}

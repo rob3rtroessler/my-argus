@@ -1,0 +1,187 @@
+{
+  "id": "em-analytics-intro",
+  "name": "E/M Analytics Demo | System Default",
+  "description": "Progressive walkthrough of E/M Analytics dashboard",
+  "module": "em-analytics",
+  "version": "1.0",
+  "created": "2026-01-27",
+  "author": "Argus Team",
+  "slides": [
+    {
+      "title": "Slide 1",
+      "tiles": [
+        {
+          "id": "em_summary",
+          "type": "EM_SUMMARY",
+          "position": { "x": 3, "y": 0, "w": 6, "h": 14 },
+          "highlight": true
+        }
+      ],
+      "annotations": [
+        {
+          "type": "text",
+          "position": { "x": 83.42972816657027, "y": 12.202043132803633 },
+          "text": "Opportunity",
+          "style": {
+            "fontSize": "18px",
+            "color": "#ffffff",
+            "backgroundColor": "rgba(123, 31, 162, 0.95)",
+            "padding": "12px 16px",
+            "borderRadius": "8px",
+            "maxWidth": "300px"
+          },
+          "target": { "x": 52.9786003470214, "y": 53.46197502837684 },
+          "connectionPoint": "left"
+        },
+        {
+          "type": "text",
+          "position": { "x": 81.69462116830537, "y": 21.963677639046548 },
+          "text": "Risk",
+          "style": {
+            "fontSize": "18px",
+            "color": "#ffffff",
+            "backgroundColor": "rgba(123, 31, 162, 0.95)",
+            "padding": "12px 16px",
+            "borderRadius": "8px",
+            "maxWidth": "300px"
+          },
+          "target": { "x": 72.93233082706767, "y": 53.802497162315554 },
+          "connectionPoint": "left"
+        },
+        {
+          "type": "text",
+          "position": { "x": 85.68536726431464, "y": 58.62656072644722 },
+          "text": "But where to start?",
+          "style": {
+            "fontSize": "18px",
+            "color": "#ffffff",
+            "backgroundColor": "rgba(123, 31, 162, 0.95)",
+            "padding": "12px 16px",
+            "borderRadius": "8px",
+            "maxWidth": "300px"
+          },
+          "target": null,
+          "connectionPoint": null
+        }
+      ]
+    },
+    {
+      "title": "Slide 2",
+      "tiles": [
+        {
+          "id": "em_summary",
+          "type": "EM_SUMMARY",
+          "position": { "x": 0, "y": 0, "w": 4, "h": 8 },
+          "highlight": true
+        },
+        {
+          "id": "em_specialty_list",
+          "type": "EM_SPECIALTY_LIST",
+          "position": { "x": 4, "y": 0, "w": 5, "h": 16 },
+          "highlight": true
+        }
+      ],
+      "annotations": [
+        {
+          "type": "text",
+          "position": { "x": 84.23944476576055, "y": 11.748013620885358 },
+          "text": "Break down by specialty",
+          "style": {
+            "fontSize": "18px",
+            "color": "#ffffff",
+            "backgroundColor": "rgba(123, 31, 162, 0.95)",
+            "padding": "12px 16px",
+            "borderRadius": "8px",
+            "maxWidth": "300px"
+          },
+          "target": { "x": 60.96009253903991, "y": 18.388195232690123 },
+          "connectionPoint": "left"
+        }
+      ]
+    },
+    {
+      "title": "Slide 3",
+      "tiles": [
+        {
+          "id": "em_summary",
+          "type": "EM_SUMMARY",
+          "position": { "x": 0, "y": 0, "w": 4, "h": 9 },
+          "highlight": true
+        },
+        {
+          "id": "em_specialty_list",
+          "type": "EM_SPECIALTY_LIST",
+          "position": { "x": 0, "y": 9, "w": 4, "h": 8 },
+          "highlight": true
+        },
+        {
+          "id": "em_provider_list",
+          "type": "EM_PROVIDER_LIST",
+          "position": { "x": 4, "y": 0, "w": 6, "h": 17 },
+          "highlight": true
+        }
+      ],
+      "annotations": [
+        {
+          "type": "text",
+          "position": { "x": 89.09774436090225, "y": 14.472190692395007 },
+          "text": "At the provider level we get the real insights!",
+          "style": {
+            "fontSize": "18px",
+            "color": "#ffffff",
+            "backgroundColor": "rgba(123, 31, 162, 0.95)",
+            "padding": "12px 16px",
+            "borderRadius": "8px",
+            "maxWidth": "300px"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Slide 4",
+      "tiles": [
+        {
+          "id": "em_summary",
+          "type": "EM_SUMMARY",
+          "position": { "x": 0, "y": 0, "w": 4, "h": 9 },
+          "highlight": true
+        },
+        {
+          "id": "em_specialty_list",
+          "type": "EM_SPECIALTY_LIST",
+          "position": { "x": 4, "y": 0, "w": 3, "h": 9 },
+          "highlight": true
+        },
+        {
+          "id": "em_provider_list",
+          "type": "EM_PROVIDER_LIST",
+          "position": { "x": 0, "y": 9, "w": 7, "h": 8 },
+          "highlight": true
+        },
+        {
+          "id": "em_explorer",
+          "type": "EM_EXPLORER",
+          "position": { "x": 7, "y": 0, "w": 5, "h": 17 },
+          "highlight": true
+        }
+      ],
+      "annotations": [
+        {
+          "type": "text",
+          "position": { "x": 50.983227299016775, "y": 78.49035187287173 },
+          "text": "finally, we enable pattern exploration visually",
+          "style": {
+            "fontSize": "18px",
+            "color": "#ffffff",
+            "backgroundColor": "rgba(123, 31, 162, 0.95)",
+            "padding": "12px 16px",
+            "borderRadius": "8px",
+            "maxWidth": "300px"
+          },
+          "target": { "x": 64.77732793522267, "y": 71.28263337116913 },
+          "connectionPoint": "right"
+        }
+      ]
+    }
+  ]
+}

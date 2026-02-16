@@ -1,0 +1,114 @@
+{
+  "matches": [
+    {
+      "student_1": "Emma Chen",
+      "student_2": "Sofia Rodriguez",
+      "compatibility_score": 85,
+      "match_reasons": [
+        "Both are international students with strong technical backgrounds in CS and Data Science",
+        "Shared interest in exploring new places and cultural experiences",
+        "Both have passion for using technology for social good (AI/ML and climate tech)"
+      ],
+      "conversation_starters": [
+        "What brought you from Spain to study here, and how does it compare to your expectations?",
+        "Have you found any good hiking spots around campus that remind you of home?",
+        "What's your take on using AI/ML for climate tech applications?"
+      ]
+    },
+    {
+      "student_1": "Priya Patel",
+      "student_2": "David Thompson",
+      "compatibility_score": 92,
+      "match_reasons": [
+        "Perfect complementary skills: Priya has PM and engineering background, David needs co-founders with these exact skills",
+        "Both interested in EdTech and transforming traditional industries with technology",
+        "Shared entrepreneurial mindset and startup experience",
+        "Both have strong product management backgrounds from top companies"
+      ],
+      "conversation_starters": [
+        "Tell me about your EdTech startup idea and how gamification fits into your vision",
+        "What did you learn at Google that's most applicable to building an EdTech startup?",
+        "How do you think about personalized learning vs. helping small businesses with digital transformation?"
+      ]
+    },
+    {
+      "student_1": "Olivia Martinez",
+      "student_2": "Emma Chen",
+      "compatibility_score": 78,
+      "match_reasons": [
+        "Complementary interests: Olivia's HCI/UX research pairs well with Emma's technical AI/ML skills",
+        "Both creative individuals with artistic hobbies (music/guitar and photography)",
+        "Potential collaboration on projects combining psychology, UX, and AI"
+      ],
+      "conversation_starters": [
+        "How do you think AI could enhance the UX design process or user research?",
+        "What kind of photography do you do - is it related to your tech work at all?",
+        "Have you thought about the psychology of recommendation systems in your thesis?"
+      ]
+    },
+    {
+      "student_1": "Ryan O'Brien",
+      "student_2": "David Thompson",
+      "compatibility_score": 88,
+      "match_reasons": [
+        "Ryan's robotics and autonomous navigation expertise could be valuable for EdTech applications",
+        "Both are looking to build teams and collaborate on projects",
+        "Shared interest in mentoring and education (Ryan mentors high school students, David building EdTech)",
+        "Engineering + entrepreneurship combination"
+      ],
+      "conversation_starters": [
+        "How could robotics or autonomous systems be applied in educational settings?",
+        "What's your experience mentoring high school students taught you about learning?",
+        "Tell me about your capstone project - any applications beyond traditional robotics?"
+      ]
+    },
+    {
+      "student_1": "Sofia Rodriguez",
+      "student_2": "Priya Patel",
+      "compatibility_score": 81,
+      "match_reasons": [
+        "Both interested in using technology for positive social impact (climate tech and helping businesses)",
+        "Data science and product management skills are highly complementary",
+        "Both have entrepreneurial sides with active side projects",
+        "Shared interests in exploring the city and cultural experiences"
+      ],
+      "conversation_starters": [
+        "Have you found any good local restaurants or cooking spots in the area?",
+        "How do you balance your side project work with your studies?",
+        "What intersection do you see between climate tech and digital transformation?"
+      ]
+    },
+    {
+      "student_1": "Olivia Martinez",
+      "student_2": "Sofia Rodriguez",
+      "compatibility_score": 76,
+      "match_reasons": [
+        "Both creative individuals interested in building communities (open mic nights and cooking club)",
+        "Complementary skills in psychology/HCI and data science",
+        "Both passionate about social causes (mental health and climate/sustainability)"
+      ],
+      "conversation_starters": [
+        "What inspired you to get into mental health advocacy?",
+        "Have you been to any good open mic nights or music venues around here?",
+        "How do you think about the psychology of behavior change for sustainability?"
+      ]
+    },
+    {
+      "student_1": "Ryan O'Brien",
+      "student_2": "Emma Chen",
+      "compatibility_score": 83,
+      "match_reasons": [
+        "Strong technical compatibility: robotics/ME with AI/ML and computer science",
+        "Both interested in hackathons and collaborative technical projects",
+        "Ryan's autonomous navigation + Emma's recommendation systems = interesting AI applications",
+        "Both have maker/builder mentalities with hands-on projects"
+      ],
+      "conversation_starters": [
+        "Have you considered using ML in your autonomous navigation system?",
+        "What hackathons are you planning to attend this semester?",
+        "How do you approach building and iterating on technical projects?"
+      ]
+    }
+  ]
+}
+

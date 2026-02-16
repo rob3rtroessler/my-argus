@@ -1,0 +1,43 @@
+# my-argus-app .gitignore
+
+# Environment
+.env
+.env.local
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+.venv/
+ENV/
+
+# Node/Frontend
+node_modules/
+frontend/node_modules/
+.npm
+.pnpm-store
+
+# Build outputs
+frontend/dist/
+*.egg-info/
+dist/
+build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
