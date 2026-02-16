@@ -21,9 +21,8 @@ frontend/node_modules/
 .pnpm-store
 
 # Build outputs
-frontend/dist/
+# NOTE: frontend/dist/ is NOT ignored - it's needed for Databricks Apps deployment
 *.egg-info/
-dist/
 build/
 
 # IDE

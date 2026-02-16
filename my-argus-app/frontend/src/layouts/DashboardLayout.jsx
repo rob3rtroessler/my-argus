@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Modal, Form, Button } from 'react-bootstrap';
 import { sphereApiService, scopeApiService } from '@/services/sphereApiService';
-import { zettelService, clearAllData, seedDemoData } from '@/services/storage';
+import { zettelService } from '@/services/storage';
 import TileLoader from '@/components/ui/TileLoader';
 
 /**
@@ -138,21 +138,6 @@ const DashboardLayout = ({ user }) => {
       if (z.tags) z.tags.forEach(t => tags.add(t));
     });
     setAllTags(Array.from(tags).sort());
-  };
-
-  const handleSeedDemo = () => {
-    // Note: seedDemoData only affects localStorage
-    // Spheres/Scopes now come from Databricks
-    seedDemoData();
-    loadData();
-  };
-
-  const handleResetData = () => {
-    if (window.confirm('This will refresh data from the backend. Continue?')) {
-      clearAllData(); // Clear localStorage data
-      loadData(); // Reload from API
-      setActiveScopeFilter(null);
-    }
   };
 
   // Toggle sphere expansion
@@ -349,33 +334,13 @@ const DashboardLayout = ({ user }) => {
           style={{ width: sidebarWidth }}
         >
           <div className="sidebar-content">
-            {/* Context-aware section based on current module */}
-            {currentModule === 'calendar' && (
-              <div className="sidebar-section sidebar-context">
-                <div className="sidebar-section-title">Calendar</div>
-                <div className="sidebar-hint">
-                  <i className="bi bi-funnel me-1"></i>
-                  Click a scope below to filter events
-                </div>
-              </div>
-            )}
-
             {/* Spheres & Scopes hierarchy */}
             <div className="sidebar-section sidebar-spheres">
               <div className="sidebar-section-header">
                 <span className="sidebar-section-title">Spheres & Scopes</span>
-                <div className="d-flex gap-1">
-                  <button 
-                    className="sidebar-action" 
-                    title="Reset demo data"
-                    onClick={handleResetData}
-                  >
-                    <i className="bi bi-arrow-repeat"></i>
-                  </button>
-                  <Link to="/spheres" className="sidebar-action" title="Manage spheres">
-                    <i className="bi bi-gear"></i>
-                  </Link>
-                </div>
+                <Link to="/spheres" className="sidebar-action" title="Manage spheres">
+                  <i className="bi bi-gear"></i>
+                </Link>
               </div>
               
               <nav className="sphere-nav" ref={menuRef}>
