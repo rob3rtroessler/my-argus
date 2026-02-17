@@ -13,6 +13,7 @@ import TasksPage from '@/pages/TasksPage';
 import MessagesPage from '@/pages/MessagesPage';
 import ContextPage from '@/pages/ContextPage';
 import DecisionsPage from '@/pages/DecisionsPage';
+import LogsPage from '@/pages/LogsPage';
 
 // Services
 import api from '@/services/api';
@@ -78,6 +79,7 @@ function App() {
           <Route path="messages" element={<MessagesPage />} />
           <Route path="context" element={<ContextPage />} />
           <Route path="decisions" element={<DecisionsPage />} />
+          <Route path="logs" element={<LogsPage />} />
           {/* Legacy routes redirect */}
           <Route path="buckets" element={<SpheresPage />} />
           <Route path="buckets/:bucketId" element={<div className="p-4">Redirecting to scopes...</div>} />

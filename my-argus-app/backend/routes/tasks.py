@@ -16,22 +16,23 @@ router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 def _serialize_lists(task_dict: dict) -> dict:
     """Convert list fields to JSON strings for SQL."""
-    list_fields = ['blocked_by_task_ids', 'related_message_ids', 'related_note_ids', 'related_event_ids', 'tags']
+    list_fields = ['blocked_by_task_ids', 'related_message_ids', 'related_note_ids', 'related_event_ids', 'tags', 'reasoning_history']
     for field in list_fields:
         if field in task_dict and task_dict[field] is not None:
-            task_dict[field] = json.dumps(task_dict[field])
+            if isinstance(task_dict[field], list):
+                task_dict[field] = json.dumps(task_dict[field])
     return task_dict
 
 
 def _deserialize_lists(row: dict) -> dict:
     """Convert JSON string fields back to lists."""
-    list_fields = ['blocked_by_task_ids', 'related_message_ids', 'related_note_ids', 'related_event_ids', 'tags']
+    list_fields = ['blocked_by_task_ids', 'related_message_ids', 'related_note_ids', 'related_event_ids', 'tags', 'reasoning_history']
     for field in list_fields:
         if field in row and row[field] is not None and isinstance(row[field], str):
             try:
                 row[field] = json.loads(row[field])
             except:
-                pass
+                row[field] = []  # Default to empty list on parse error
     return row
 
 

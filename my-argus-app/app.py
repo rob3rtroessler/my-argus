@@ -10,6 +10,16 @@ Architecture:
 - Models: backend/models/
 """
 
+# Suppress noisy warnings
+import warnings
+import logging
+
+# Suppress urllib3 LibreSSL warning (macOS uses LibreSSL instead of OpenSSL)
+warnings.filterwarnings("ignore", message="urllib3 v2 only supports OpenSSL")
+
+# Suppress databricks pyarrow warning
+logging.getLogger("databricks.sql").setLevel(logging.ERROR)
+
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -21,6 +31,7 @@ from backend.routes.core import router as core_router
 from backend.routes.decisions import router as decisions_router
 from backend.routes.tasks import router as tasks_router
 from backend.routes.spheres import router as spheres_router
+from backend.routes.argus import router as argus_router
 from backend.middleware import add_middleware
 from backend.exceptions import register_exception_handlers
 
@@ -57,6 +68,7 @@ app.include_router(core_router)
 app.include_router(decisions_router)
 app.include_router(tasks_router)
 app.include_router(spheres_router)
+app.include_router(argus_router)
 
 
 # -------------------------------------------------------------------

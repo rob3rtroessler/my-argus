@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import { Form } from 'react-bootstrap';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { taskApiService } from '@/services/taskApiService';
 import TaskDetailModal from '@/components/TaskDetailModal';
+import ArgusIcon from '@/components/ArgusIcon';
+import { useSession } from '@/context/SessionContext';
 
 /**
  * TasksPage
@@ -20,8 +21,11 @@ const TasksPage = () => {
     spheres = [], 
     scopes = [], 
     activeScopeFilter, 
-    getScopeColor 
+    getScopeColor,
+    openArgusModal,
   } = useOutletContext() || {};
+  
+  const [searchParams, setSearchParams] = useSearchParams();
   
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -39,6 +43,20 @@ const TasksPage = () => {
     loadData();
   }, []);
 
+  // Open task from URL query param (e.g., ?taskId=13)
+  useEffect(() => {
+    const taskIdParam = searchParams.get('taskId');
+    if (taskIdParam && !loading) {
+      const taskId = parseInt(taskIdParam, 10);
+      if (!isNaN(taskId)) {
+        setSelectedTaskId(taskId);
+        setModalMode('edit');
+        // Clear the query param so refreshing doesn't re-open
+        setSearchParams({}, { replace: true });
+      }
+    }
+  }, [searchParams, loading, setSearchParams]);
+
   const loadData = async () => {
     setLoading(true);
     setError(null);
@@ -52,18 +70,6 @@ const TasksPage = () => {
       setError('Failed to load tasks. Is the backend running?');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleToggleTask = async (taskId) => {
-    const task = tasks.find(t => t.id === taskId);
-    if (task) {
-      try {
-        await taskApiService.toggleComplete(taskId, task.completed);
-        loadData();
-      } catch (err) {
-        console.error('Failed to toggle task:', err);
-      }
     }
   };
 
@@ -207,59 +213,142 @@ const TasksPage = () => {
     { value: 'scope', label: 'Scope' },
   ];
 
+  // Get sphere by ID
+  const getSphere = (sphereId) => spheres.find(s => s.id === sphereId);
+
+  // Format duration nicely
+  const formatDuration = (minutes) => {
+    if (!minutes) return null;
+    if (minutes < 60) return `${minutes}m`;
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return mins ? `${hours}h ${mins}m` : `${hours}h`;
+  };
+
+  // Get optimization status info - now returns Argus variant
+  const getOptimizationInfo = (status, wantsOptimization = false) => {
+    // If user wants AI optimization, show running Argus
+    if (wantsOptimization) {
+      return { variant: 'running', label: 'Wants AI Optimization', color: '#8b5cf6' };
+    }
+    
+    switch (status) {
+      case 'ai_optimized':
+        return { variant: 'active', label: 'AI Optimized', color: '#8b5cf6' };
+      case 'manual_override':
+        return { variant: 'overridden', label: 'Manual Override', color: '#f59e0b' };
+      case 'ai_acknowledged':
+        return { variant: 'acknowledged', label: 'AI Acknowledged', color: '#10b981' };
+      case 'manual_init':
+      default:
+        return { variant: 'inactive', label: 'Manual Draft', color: '#6b7280' };
+    }
+  };
+
+  // Status labels for display
+  const STATUS_LABELS = {
+    pending: 'To Do',
+    in_progress: 'In Progress',
+    completed: 'Done',
+    blocked: 'Blocked',
+    cancelled: 'Cancelled',
+  };
+
+  // Use session for optimization queue (persists across refresh via localStorage)
+  const { 
+    toggleOptimizationFlag, 
+    isOptimizationFlagged, 
+    optimizationQueueCount,
+    sessionSummary,
+  } = useSession();
+
+  // Toggle wants optimization flag (uses session context)
+  // Pass scopeId so we get full scope context for AI
+  const handleToggleWantsOptimization = (e, task) => {
+    e.stopPropagation(); // Don't open modal
+    toggleOptimizationFlag('task', task.id, task.scopeId);
+  };
+
+  // Check if a task wants optimization
+  const taskWantsOptimization = (taskId) => isOptimizationFlagged('task', taskId);
+
+  // Handle "GO ARGUS" - open the session modal
+  const handleGoArgus = () => {
+    openArgusModal();
+  };
+
   const TaskItem = ({ task }) => {
     const scope = getScope(task.scopeId);
+    const sphere = getSphere(task.sphereId);
     const scopeColor = scope ? (getScopeColor ? getScopeColor(scope) : scope.color) : null;
+    const wantsOpt = taskWantsOptimization(task.id);
+    const optInfo = getOptimizationInfo(task.optimizationStatus, wantsOpt);
     
     return (
       <div 
-        className={`task-row ${task.completed ? 'completed' : ''} priority-${task.priority} ${scopeColor ? 'has-scope' : ''}`}
+        className={`task-row ${task.completed ? 'completed' : ''} priority-${task.priority} status-${task.status}`}
         style={scopeColor ? { '--task-scope-color': scopeColor } : undefined}
         onClick={() => handleOpenEditModal(task.id)}
       >
-        <Form.Check
-          type="checkbox"
-          checked={task.completed || false}
-          onChange={(e) => {
-            e.stopPropagation();
-            handleToggleTask(task.id);
-          }}
-          onClick={(e) => e.stopPropagation()}
-          className="task-checkbox"
-        />
-        <div className="task-content">
-          <div className="task-title">{task.title}</div>
-          {task.description && (
-            <div className="task-description">{task.description}</div>
-          )}
+        {/* Left indicator: Argus AI state - clickable to toggle wants optimization */}
+        <div className="task-left-indicators">
+          <button 
+            className={`task-ai-indicator opt-${wantsOpt ? 'wants' : (task.optimizationStatus || 'manual_init')}`}
+            title={wantsOpt ? 'Click to remove from optimization queue' : 'Click to add to optimization queue'}
+            onClick={(e) => handleToggleWantsOptimization(e, task)}
+          >
+            <ArgusIcon size={18} variant={optInfo.variant} />
+          </button>
         </div>
+
+        {/* Main content */}
+        <div className="task-content">
+          <div className="task-title-row">
+            <span className="task-title">{task.title}</span>
+          </div>
+          
+          {/* Classification: Sphere → Scope */}
+          <div className="task-classification">
+            {sphere && (
+              <span className="task-sphere" style={{ color: sphere.color }}>
+                <i className={sphere.icon}></i>
+                {sphere.name}
+              </span>
+            )}
+            {sphere && scope && <span className="task-separator">›</span>}
+            {scope && (
+              <span 
+                className="task-scope"
+                style={{ color: scopeColor }}
+              >
+                {scope.name}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Metadata badges */}
         <div className="task-meta">
-          {scope && (
-            <span 
-              className="task-scope-badge"
-              style={{ 
-                background: `color-mix(in srgb, ${scopeColor} 15%, transparent)`,
-                color: scopeColor 
-              }}
-            >
-              {scope.name}
+          {/* Due date */}
+          {task.dueDate && (
+            <span className={`task-badge task-due ${new Date(task.dueDate) < today ? 'overdue' : ''}`} title="Due date">
+              <i className="bi bi-flag"></i>
+              {formatDueDate(task.dueDate)}
             </span>
           )}
-          {task.energyLevel && (
-            <span 
-              className={`task-energy task-energy-${task.energyLevel}`}
-              title={task.energyLevel === 'high_focus' ? 'High Focus' : task.energyLevel === 'low_energy' ? 'Low Energy' : 'Medium'}
-            >
-              <i className={
-                task.energyLevel === 'high_focus' ? 'bi bi-lightning-charge-fill' :
-                task.energyLevel === 'low_energy' ? 'bi bi-battery-half' :
-                'bi bi-lightning-charge'
-              }></i>
+          
+          {/* Duration */}
+          {task.estimatedMinutes && (
+            <span className="task-badge task-duration" title="Estimated duration">
+              <i className="bi bi-clock"></i>
+              {formatDuration(task.estimatedMinutes)}
             </span>
           )}
+          
+          {/* Scheduled */}
           {task.scheduledStart && (
-            <span className="task-scheduled" title="Scheduled">
-              <i className="bi bi-calendar-event"></i>
+            <span className="task-badge task-scheduled" title="Scheduled">
+              <i className="bi bi-calendar-check"></i>
               {new Date(task.scheduledStart).toLocaleDateString('en-US', { 
                 month: 'short', 
                 day: 'numeric',
@@ -268,16 +357,26 @@ const TasksPage = () => {
               })}
             </span>
           )}
-          {task.dueDate && (
-            <span className={`task-due ${new Date(task.dueDate) < today ? 'overdue' : ''}`}>
-              {formatDueDate(task.dueDate)}
+          
+          {/* Energy level */}
+          {task.energyLevel && (
+            <span 
+              className={`task-badge task-energy task-energy-${task.energyLevel}`}
+              title={task.energyLevel === 'high_focus' ? 'High Focus' : task.energyLevel === 'low_energy' ? 'Low Energy' : 'Medium Energy'}
+            >
+              <i className={
+                task.energyLevel === 'high_focus' ? 'bi bi-lightning-charge-fill' :
+                task.energyLevel === 'low_energy' ? 'bi bi-battery-half' :
+                'bi bi-lightning-charge'
+              }></i>
             </span>
           )}
-          {task.estimatedMinutes && (
-            <span className="task-estimate">{task.estimatedMinutes}m</span>
-          )}
         </div>
-        <div className={`task-priority-dot ${task.priority}`} title={task.priority} />
+
+        {/* Status badge on the right */}
+        <div className={`task-status-pill status-${task.status}`}>
+          {STATUS_LABELS[task.status] || 'To Do'}
+        </div>
       </div>
     );
   };
@@ -372,6 +471,21 @@ const TasksPage = () => {
               Completed
             </button>
 
+            {/* GO ARGUS Button - show when there's session activity */}
+            {(optimizationQueueCount > 0 || sessionSummary.changeCount > 0) && (
+              <button 
+                className="action-badge argus-go-button"
+                onClick={handleGoArgus}
+                title={`${sessionSummary.changeCount} changes tracked, ${optimizationQueueCount} tasks to optimize`}
+              >
+                <ArgusIcon size={16} variant="running" />
+                <span>GO ARGUS</span>
+                <span className="argus-queue-count">
+                  {optimizationQueueCount > 0 ? optimizationQueueCount : sessionSummary.changeCount}
+                </span>
+              </button>
+            )}
+
             <button 
               className="action-badge primary"
               onClick={handleOpenCreateModal}
@@ -430,6 +544,8 @@ const TasksPage = () => {
         onDelete={handleTaskDeleted}
         onCreate={handleTaskCreated}
         allTasks={tasks}
+        wantsOptimization={selectedTaskId ? taskWantsOptimization(selectedTaskId) : false}
+        onToggleWantsOptimization={(taskId, scopeId) => toggleOptimizationFlag('task', taskId, scopeId)}
       />
     </div>
   );

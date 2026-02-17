@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Argus AI Icon - Stylized all-seeing eye with geometric tech elements -->
+  
+  <!-- Outer eye shape -->
+  <path 
+    d="M16 6C8 6 2 16 2 16s6 10 14 10 14-10 14-10S24 6 16 6z" 
+    stroke="currentColor" 
+    stroke-width="2" 
+    stroke-linecap="round" 
+    stroke-linejoin="round"
+    fill="none"
+  />
+  
+  <!-- Inner iris ring -->
+  <circle 
+    cx="16" 
+    cy="16" 
+    r="6" 
+    stroke="currentColor" 
+    stroke-width="2"
+    fill="none"
+  />
+  
+  <!-- Pupil/core - the AI center -->
+  <circle 
+    cx="16" 
+    cy="16" 
+    r="2.5" 
+    fill="currentColor"
+  />
+  
+  <!-- Tech accent dots - suggesting neural network / multiple eyes -->
+  <circle cx="16" cy="8" r="1.2" fill="currentColor" opacity="0.6"/>
+  <circle cx="16" cy="24" r="1.2" fill="currentColor" opacity="0.6"/>
+  <circle cx="8" cy="16" r="1.2" fill="currentColor" opacity="0.6"/>
+  <circle cx="24" cy="16" r="1.2" fill="currentColor" opacity="0.6"/>
+</svg>

@@ -4,6 +4,9 @@ import { Modal, Form, Button } from 'react-bootstrap';
 import { sphereApiService, scopeApiService } from '@/services/sphereApiService';
 import { zettelService } from '@/services/storage';
 import TileLoader from '@/components/ui/TileLoader';
+import { useSession } from '@/context/SessionContext';
+import ArgusIcon from '@/components/ArgusIcon';
+import ArgusSessionModal from '@/components/ArgusSessionModal';
 
 /**
  * DashboardLayout
@@ -20,6 +23,10 @@ import TileLoader from '@/components/ui/TileLoader';
 const DashboardLayout = ({ user }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  
+  // Session tracking
+  const { sessionSummary, optimizationQueueCount } = useSession();
+  const [showArgusModal, setShowArgusModal] = useState(false);
   
   // Data
   const [spheres, setSpheres] = useState([]);
@@ -220,6 +227,7 @@ const DashboardLayout = ({ user }) => {
     if (location.pathname.startsWith('/messages')) return 'messages';
     if (location.pathname.startsWith('/context')) return 'context';
     if (location.pathname.startsWith('/decisions')) return 'decisions';
+    if (location.pathname.startsWith('/logs')) return 'logs';
     return 'home';
   };
 
@@ -264,6 +272,8 @@ const DashboardLayout = ({ user }) => {
     setSelectedTag,
     allTags,
     refreshTags: loadTags,
+    // Argus session modal
+    openArgusModal: () => setShowArgusModal(true),
   };
 
   return (
@@ -308,9 +318,33 @@ const DashboardLayout = ({ user }) => {
             <i className="bi bi-signpost-split"></i>
             <span>Decisions</span>
           </Link>
+          <Link to="/logs" className={`topbar-link ${currentModule === 'logs' ? 'active' : ''}`}>
+            <i className="bi bi-journal-code"></i>
+            <span>Logs</span>
+          </Link>
         </nav>
 
         <div className="topbar-actions">
+          {/* Argus Session Indicator - Always visible, clickable to open session modal */}
+          <button 
+            className={`topbar-session-indicator ${sessionSummary.changeCount > 0 || optimizationQueueCount > 0 ? 'has-activity' : 'idle'}`}
+            onClick={() => setShowArgusModal(true)}
+            title={sessionSummary.changeCount > 0 || optimizationQueueCount > 0
+              ? `Session active: ${sessionSummary.changeCount} changes, ${optimizationQueueCount} to optimize. Click to view.`
+              : 'Click to view Argus session'
+            }
+          >
+            <ArgusIcon 
+              size={18} 
+              variant={optimizationQueueCount > 0 ? 'running' : (sessionSummary.changeCount > 0 ? 'active' : 'inactive')} 
+            />
+            {(sessionSummary.changeCount > 0 || optimizationQueueCount > 0) && (
+              <span className="session-indicator-count">
+                {optimizationQueueCount > 0 ? optimizationQueueCount : sessionSummary.changeCount}
+              </span>
+            )}
+          </button>
+          
           <button className="topbar-btn" title="Search">
             <i className="bi bi-search"></i>
           </button>
@@ -526,6 +560,14 @@ const DashboardLayout = ({ user }) => {
           </Button>
         </Modal.Footer>
       </Modal>
+      
+      {/* Argus Session Modal - fetches data itself when opened */}
+      <ArgusSessionModal
+        show={showArgusModal}
+        onHide={() => setShowArgusModal(false)}
+        scopes={scopes}
+        spheres={spheres}
+      />
     </div>
   );
 };

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Argus Bot v2.4 - Cute, no arms, friendly highlight -->
+  
+  <!-- Antenna (just a line) -->
+  <line x1="12" y1="1" x2="12" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  
+  <!-- Body/Head (rounder eye-shaped) -->
+  <path 
+    d="M3 10c0 0 4-5 9-5s9 5 9 5-4 5-9 5-9-5-9-5z" 
+    stroke="currentColor" 
+    stroke-width="2" 
+    fill="none"
+    stroke-linejoin="round"
+  />
+  
+  <!-- Pupil (larger = cuter) -->
+  <circle cx="12" cy="10" r="3.2" fill="currentColor"/>
+  
+  <!-- Eye highlight (gives life/trust) -->
+  <circle cx="13.5" cy="8.5" r="1.2" fill="white" opacity="0.85"/>
+  
+  <!-- Legs (closer together, stubbier = cuter) -->
+  <line x1="10" y1="15" x2="9" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="14" y1="15" x2="15" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg>

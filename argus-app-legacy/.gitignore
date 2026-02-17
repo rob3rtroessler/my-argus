@@ -1,6 +1,0 @@
-.idea/
-.env
-.venv-argus
-__pycache__/
-node_modules/
-argus-app/frontend/node_modules/

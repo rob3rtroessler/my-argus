@@ -33,6 +33,9 @@ const toFrontend = (task) => {
     relatedEventIds: task.related_event_ids,
     aiGenerated: task.ai_generated,
     aiReasoning: task.ai_reasoning,
+    optimizationStatus: task.optimization_status || 'manual_init',
+    reasoningHistory: task.reasoning_history ? (typeof task.reasoning_history === 'string' ? JSON.parse(task.reasoning_history) : task.reasoning_history) : [],
+    lastAiOptimizationAt: task.last_ai_optimization_at,
     tags: task.tags,
     source: task.source,
     sourceId: task.source_id,
@@ -73,6 +76,9 @@ const toBackend = (task) => {
   if (task.relatedEventIds !== undefined) result.related_event_ids = task.relatedEventIds;
   if (task.aiGenerated !== undefined) result.ai_generated = task.aiGenerated;
   if (task.aiReasoning !== undefined) result.ai_reasoning = task.aiReasoning;
+  if (task.optimizationStatus !== undefined) result.optimization_status = task.optimizationStatus;
+  if (task.reasoningHistory !== undefined) result.reasoning_history = JSON.stringify(task.reasoningHistory);
+  if (task.lastAiOptimizationAt !== undefined) result.last_ai_optimization_at = task.lastAiOptimizationAt;
   if (task.tags !== undefined) result.tags = task.tags;
   if (task.source !== undefined) result.source = task.source;
   if (task.sourceId !== undefined) result.source_id = task.sourceId;

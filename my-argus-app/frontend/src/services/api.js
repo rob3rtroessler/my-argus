@@ -178,4 +178,167 @@ export const statsApi = {
 };
 
 
+// ===================
+// ARGUS AI API
+// ===================
+
+export const argusApi = {
+  /**
+   * Step 1: Create a run and save to database
+   * @param {Object} context - The full context assembled by the frontend
+   * @returns {Promise<Object>} { run_id, status, message }
+   */
+  createRun: async (context) => {
+    return api.post('/argus/runs', context);
+  },
+
+  /**
+   * Step 2: Execute AI optimization for a run (non-streaming)
+   * @param {string} runId - The run ID from step 1
+   * @param {Object} context - The full context for AI
+   * @returns {Promise<Object>} AI decisions and summary
+   * 
+   * Note: Uses 120s timeout since AI calls can take a while with large contexts
+   */
+  executeOptimization: async (runId, context) => {
+    return api.post(`/argus/runs/${runId}/execute`, { context }, {
+      timeout: 120000,  // 2 minutes for AI calls
+    });
+  },
+
+  /**
+   * Step 2 (streaming): Execute AI optimization with real-time thinking via SSE
+   * @param {string} runId - The run ID from step 1
+   * @param {Object} context - The full context for AI
+   * @param {Object} callbacks - Event handlers
+   * @param {Function} callbacks.onThinking - Called with each thinking chunk { content: "..." }
+   * @param {Function} callbacks.onComplete - Called when complete with full result
+   * @param {Function} callbacks.onError - Called on error with { message: "..." }
+   * @returns {Function} Cleanup function to abort the stream
+   */
+  streamOptimization: (runId, context, { onThinking, onComplete, onError }) => {
+    const controller = new AbortController();
+    
+    const runStream = async () => {
+      try {
+        const response = await fetch(`/api/argus/runs/${runId}/stream`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ context }),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${response.status}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+
+          // Process complete SSE events
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';  // Keep incomplete line in buffer
+
+          let eventType = null;
+          let eventData = '';
+
+          for (const line of lines) {
+            if (line.startsWith('event: ')) {
+              eventType = line.slice(7).trim();
+            } else if (line.startsWith('data: ')) {
+              eventData = line.slice(6);
+            } else if (line === '' && eventType && eventData) {
+              // Empty line signals end of event
+              try {
+                const data = JSON.parse(eventData);
+                
+                if (eventType === 'thinking' && onThinking) {
+                  onThinking(data);
+                } else if (eventType === 'complete' && onComplete) {
+                  onComplete(data);
+                } else if (eventType === 'error' && onError) {
+                  onError(data);
+                }
+              } catch (e) {
+                console.error('[SSE] Failed to parse event data:', eventData, e);
+              }
+              
+              eventType = null;
+              eventData = '';
+            }
+          }
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error('[SSE] Stream error:', err);
+          if (onError) onError({ message: err.message });
+        }
+      }
+    };
+
+    runStream();
+
+    // Return cleanup function
+    return () => controller.abort();
+  },
+
+  /**
+   * Step 3: Accept/reject/modify a decision
+   * @param {string} decisionId - The decision ID
+   * @param {string} action - 'accepted', 'rejected', or 'modified'
+   * @param {Object} modifiedEntity - Optional modified entity if action is 'modified'
+   * @param {string} feedback - Optional user feedback
+   */
+  actionDecision: async (decisionId, action, modifiedEntity = null, feedback = null) => {
+    return api.post(`/argus/decisions/${decisionId}/action`, {
+      action,
+      modified_entity: modifiedEntity,
+      feedback,
+    });
+  },
+
+  /**
+   * Get all runs for the current user
+   * @param {number} limit - Max number of runs to fetch (default 50)
+   * @returns {Promise<Object>} { runs: [...] }
+   */
+  getRuns: async (limit = 50) => {
+    return api.get(`/argus/runs?limit=${limit}`);
+  },
+
+  /**
+   * Get all pending decisions for the current user
+   * @returns {Promise<Object>} { decisions: [...], count: number }
+   */
+  getPendingDecisions: async () => {
+    return api.get('/argus/decisions/pending');
+  },
+
+  /**
+   * Get run details including decisions
+   * @param {string} runId - The run ID
+   */
+  getRun: async (runId) => {
+    return api.get(`/argus/runs/${runId}`);
+  },
+
+  /**
+   * Check if Argus is configured and ready
+   */
+  health: async () => {
+    return api.get('/argus/health');
+  },
+};
+
+
 export default api;

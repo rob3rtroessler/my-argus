@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from 'react-bootstrap';
 import { taskApiService } from '@/services/taskApiService';
+import ArgusIcon from '@/components/ArgusIcon';
+import { useSession } from '@/context/SessionContext';
 
 /**
  * TaskDetailModal - Motion-style task detail view
@@ -46,7 +48,12 @@ const TaskDetailModal = ({
   onDelete,
   onCreate,
   allTasks = [], // For blocked-by selector
+  wantsOptimization = false, // From parent - session-only state
+  onToggleWantsOptimization, // Callback to toggle wants optimization
 }) => {
+  // Session tracking
+  const { trackChange } = useSession();
+  
   // State
   const [task, setTask] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -71,6 +78,8 @@ const TaskDetailModal = ({
     tags: [],
     aiGenerated: false,
     aiReasoning: '',
+    optimizationStatus: 'manual_init',
+    reasoningHistory: [],
   });
 
   // Dropdowns state
@@ -79,6 +88,10 @@ const TaskDetailModal = ({
   const [showEnergyMenu, setShowEnergyMenu] = useState(false);
   const [showSphereMenu, setShowSphereMenu] = useState(false);
   const [tagInput, setTagInput] = useState('');
+  
+  // Reasoning history expansion state
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [expandedEntries, setExpandedEntries] = useState(new Set());
 
   // Use spheres and scopes from props (passed from DashboardLayout context)
   const spheres = propSpheres;
@@ -94,6 +107,9 @@ const TaskDetailModal = ({
   useEffect(() => {
     if (show && taskId && !isCreateMode) {
       loadTask();
+      // Reset expansion states when opening a different task
+      setHistoryExpanded(false);
+      setExpandedEntries(new Set());
     } else if (show && isCreateMode) {
       // Reset form for create mode
       setTask(null);
@@ -114,8 +130,13 @@ const TaskDetailModal = ({
         tags: [],
         aiGenerated: false,
         aiReasoning: '',
+        optimizationStatus: 'manual_init',
+        reasoningHistory: [],
       });
       setHasChanges(false);
+      // Reset expansion states
+      setHistoryExpanded(false);
+      setExpandedEntries(new Set());
     }
   }, [show, taskId, isCreateMode]);
 
@@ -142,6 +163,8 @@ const TaskDetailModal = ({
         tags: data.tags || [],
         aiGenerated: data.aiGenerated || false,
         aiReasoning: data.aiReasoning || '',
+        optimizationStatus: data.optimizationStatus || 'manual_init',
+        reasoningHistory: data.reasoningHistory || [],
       });
       setHasChanges(false);
     } catch (err) {
@@ -240,10 +263,35 @@ const TaskDetailModal = ({
 
       if (isCreateMode) {
         const created = await taskApiService.create(payload);
+        
+        // Track the create in session
+        trackChange({
+          entityType: 'task',
+          entityId: created.id,
+          action: 'create',
+          before: null,
+          after: { ...payload, id: created.id },
+          scopeId: payload.scopeId,
+        });
+        
         onCreate?.(created);
         onHide();
       } else {
+        // Capture before state for tracking
+        const beforeState = task ? { ...task } : null;
+        
         await taskApiService.update(taskId, payload);
+        
+        // Track the update in session
+        trackChange({
+          entityType: 'task',
+          entityId: taskId,
+          action: 'update',
+          before: beforeState,
+          after: { ...beforeState, ...payload, id: taskId },
+          scopeId: payload.scopeId || beforeState?.scopeId,
+        });
+        
         setHasChanges(false);
         onUpdate?.();
       }
@@ -259,7 +307,21 @@ const TaskDetailModal = ({
     if (!window.confirm('Delete this task?')) return;
 
     try {
+      // Capture before state for tracking
+      const beforeState = task ? { ...task } : null;
+      
       await taskApiService.delete(taskId);
+      
+      // Track the delete in session
+      trackChange({
+        entityType: 'task',
+        entityId: taskId,
+        action: 'delete',
+        before: beforeState,
+        after: null,
+        scopeId: beforeState?.scopeId,
+      });
+      
       onDelete?.();
       onHide();
     } catch (err) {
@@ -295,6 +357,82 @@ const TaskDetailModal = ({
   // Remove tag
   const handleRemoveTag = (tag) => {
     updateForm({ tags: form.tags.filter(t => t !== tag) });
+  };
+
+  // Toggle history entry expansion
+  const toggleEntryExpanded = (idx) => {
+    setExpandedEntries(prev => {
+      const next = new Set(prev);
+      if (next.has(idx)) {
+        next.delete(idx);
+      } else {
+        next.add(idx);
+      }
+      return next;
+    });
+  };
+
+  // Get optimization status display info
+  const getOptimizationStatusInfo = (status) => {
+    switch (status) {
+      case 'ai_optimized':
+        return { label: 'AI Optimized', color: '#8b5cf6', isAI: true };
+      case 'manual_override':
+        return { label: 'Manual Override', color: '#f59e0b', isAI: false };
+      case 'ai_acknowledged':
+        return { label: 'AI Acknowledged', color: '#10b981', isAI: true };
+      case 'manual_init':
+      default:
+        return { label: 'Manual Draft', color: '#6b7280', isAI: false };
+    }
+  };
+
+  // Compute diff between two history entries
+  const computeEntryDiff = (currentEntry, previousEntry) => {
+    const trackableFields = [
+      { key: 'title', label: 'Title' },
+      { key: 'description', label: 'Description' },
+      { key: 'status', label: 'Status', format: (v) => STATUS_CONFIG[v]?.label || v },
+      { key: 'priority', label: 'Priority', format: (v) => PRIORITY_CONFIG[v]?.label || v },
+      { key: 'energy_level', label: 'Energy', format: (v) => ENERGY_CONFIG[v]?.label || v },
+      { key: 'estimated_minutes', label: 'Duration', format: (v) => `${v} min` },
+      { key: 'due_date', label: 'Due Date', format: (v) => v ? new Date(v).toLocaleDateString() : null },
+      { key: 'scheduled_start', label: 'Scheduled', format: (v) => v ? new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : null },
+    ];
+
+    const changes = [];
+
+    for (const field of trackableFields) {
+      const currentValue = currentEntry[field.key];
+      const previousValue = previousEntry ? previousEntry[field.key] : undefined;
+
+      // Skip if field not present in current entry
+      if (currentValue === undefined) continue;
+
+      const formattedCurrent = field.format ? field.format(currentValue) : currentValue;
+      const formattedPrevious = previousValue !== undefined ? (field.format ? field.format(previousValue) : previousValue) : null;
+
+      if (!previousEntry) {
+        // This is an init - show as "added"
+        changes.push({
+          field: field.label,
+          type: 'added',
+          value: formattedCurrent,
+          isLongText: field.key === 'description',
+        });
+      } else if (currentValue !== previousValue) {
+        // Value changed
+        changes.push({
+          field: field.label,
+          type: 'changed',
+          oldValue: formattedPrevious,
+          newValue: formattedCurrent,
+          isLongText: field.key === 'description',
+        });
+      }
+    }
+
+    return changes;
   };
 
   // Close handler
@@ -340,15 +478,24 @@ const TaskDetailModal = ({
         {/* Header */}
         <div className="task-modal-v2-header">
           <div className="task-modal-v2-header-left">
-            {/* Status indicator / advance button */}
-            <button
-              className={`task-status-indicator status-${form.status}`}
-              onClick={handleAdvanceStatus}
-              title={STATUS_CONFIG[form.status]?.next ? `Advance to ${STATUS_CONFIG[STATUS_CONFIG[form.status].next]?.label}` : 'Completed'}
-              disabled={!STATUS_CONFIG[form.status]?.next}
-            >
-              <i className={STATUS_CONFIG[form.status]?.icon || 'bi-circle'}></i>
-            </button>
+            {/* Argus AI toggle - session-only, controlled by parent */}
+            {!isCreateMode && taskId && (
+              <button
+                className={`task-modal-argus-toggle ${wantsOptimization ? 'wants-optimization' : ''} opt-${form.optimizationStatus}`}
+                onClick={() => onToggleWantsOptimization?.(taskId, form.scopeId)}
+                title={wantsOptimization ? 'Remove from optimization queue' : 'Add to optimization queue'}
+              >
+                <ArgusIcon 
+                  size={20} 
+                  variant={wantsOptimization ? 'running' : 
+                    form.optimizationStatus === 'ai_optimized' ? 'active' :
+                    form.optimizationStatus === 'manual_override' ? 'overridden' :
+                    form.optimizationStatus === 'ai_acknowledged' ? 'acknowledged' :
+                    'inactive'
+                  } 
+                />
+              </button>
+            )}
             <span className="task-modal-v2-type">Task</span>
           </div>
           
@@ -399,18 +546,6 @@ const TaskDetailModal = ({
               />
             </div>
 
-            {/* AI Reasoning (read-only, if present) */}
-            {form.aiGenerated && form.aiReasoning && (
-              <div className="task-modal-v2-section task-modal-v2-ai">
-                <label className="task-modal-v2-label">
-                  <i className="bi bi-stars"></i> AI Reasoning
-                </label>
-                <div className="task-modal-v2-ai-content">
-                  {form.aiReasoning}
-                </div>
-              </div>
-            )}
-
             {/* Tags */}
             <div className="task-modal-v2-section">
               <label className="task-modal-v2-label">Tags</label>
@@ -432,6 +567,170 @@ const TaskDetailModal = ({
                   onKeyDown={handleAddTag}
                 />
               </div>
+            </div>
+
+            {/* Reasoning History - at bottom to use remaining space */}
+            <div className="task-modal-v2-section task-modal-v2-section-grow">
+              <label className="task-modal-v2-label">Reasoning History</label>
+              
+              {/* Expandable Status Card */}
+              {(() => {
+                const statusInfo = getOptimizationStatusInfo(form.optimizationStatus);
+                const historyCount = form.reasoningHistory?.length || 0;
+                // Keep original order for diff computation (oldest first)
+                const originalHistory = form.reasoningHistory || [];
+                // Display in reverse (newest first)
+                const reversedHistory = [...originalHistory].reverse();
+                
+                return (
+                  <div className="reasoning-history-card">
+                    {/* Status Header - always visible, clickable to expand */}
+                    <button 
+                      className={`reasoning-history-header ${historyExpanded ? 'expanded' : ''}`}
+                      onClick={() => setHistoryExpanded(!historyExpanded)}
+                    >
+                      <div className="reasoning-status-badge" style={{ '--status-color': statusInfo.color }}>
+                        {statusInfo.isAI ? (
+                          <ArgusIcon size={14} />
+                        ) : (
+                          <i className={`bi ${form.optimizationStatus === 'manual_override' ? 'bi-pencil-square' : 'bi-person'}`}></i>
+                        )}
+                        <span>{statusInfo.label}</span>
+                      </div>
+                      <div className="reasoning-history-meta">
+                        <span className="history-count">{historyCount} change{historyCount !== 1 ? 's' : ''}</span>
+                        <i className={`bi bi-chevron-${historyExpanded ? 'up' : 'down'}`}></i>
+                      </div>
+                    </button>
+                    
+                    {/* Expanded Content */}
+                    {historyExpanded && (
+                      <div className="reasoning-history-content">
+                        {/* Reset button if manual override */}
+                        {form.optimizationStatus === 'manual_override' && (
+                          <button 
+                            className="reasoning-reset-btn"
+                            onClick={() => updateForm({ optimizationStatus: 'manual_init' })}
+                          >
+                            <i className="bi bi-arrow-counterclockwise"></i>
+                            Reset for AI Optimization
+                          </button>
+                        )}
+                        
+                        {/* Legacy AI Reasoning */}
+                        {form.aiGenerated && form.aiReasoning && (
+                          <div className="reasoning-legacy">
+                            <i className="bi bi-stars"></i> {form.aiReasoning}
+                          </div>
+                        )}
+                        
+                        {/* History Timeline */}
+                        {historyCount > 0 ? (
+                          <div className="reasoning-timeline">
+                            {reversedHistory.map((entry, displayIdx) => {
+                              // Get the original index to find previous entry
+                              const originalIdx = historyCount - 1 - displayIdx;
+                              const previousEntry = originalIdx > 0 ? originalHistory[originalIdx - 1] : null;
+                              const changes = computeEntryDiff(entry, previousEntry);
+                              
+                              const isExpanded = expandedEntries.has(displayIdx);
+                              const isArgus = entry.input_type === 'argus';
+                              
+                              return (
+                                <div 
+                                  key={displayIdx} 
+                                  className={`reasoning-entry ${isExpanded ? 'expanded' : ''} input-${entry.input_type || 'manual'}`}
+                                >
+                                  {/* Entry Summary Row - always visible */}
+                                  <button 
+                                    className="reasoning-entry-summary"
+                                    onClick={() => toggleEntryExpanded(displayIdx)}
+                                  >
+                                    <div className="entry-actor">
+                                      {isArgus ? (
+                                        <ArgusIcon size={12} className="entry-actor-icon" />
+                                      ) : (
+                                        <i className="bi bi-person"></i>
+                                      )}
+                                      <span>{isArgus ? 'Argus' : 'You'}</span>
+                                    </div>
+                                    <span className={`entry-type ${entry.change_type}`}>
+                                      {entry.change_type === 'init' ? 'Created' : 'Updated'}
+                                    </span>
+                                    {changes.length > 0 && entry.change_type !== 'init' && (
+                                      <span className="entry-changes-count">
+                                        {changes.length} field{changes.length !== 1 ? 's' : ''}
+                                      </span>
+                                    )}
+                                    <span className="entry-time">
+                                      {entry.timestamp ? new Date(entry.timestamp).toLocaleString('en-US', {
+                                        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+                                      }) : ''}
+                                    </span>
+                                    <i className={`bi bi-chevron-${isExpanded ? 'up' : 'down'} entry-expand-icon`}></i>
+                                  </button>
+                                  
+                                  {/* Entry Details - visible when expanded */}
+                                  {isExpanded && (
+                                    <div className="reasoning-entry-details">
+                                      {/* Reasoning text */}
+                                      {entry.reasoning && (
+                                        <div className="entry-reasoning">
+                                          <strong>Reasoning:</strong>
+                                          <p>{entry.reasoning}</p>
+                                        </div>
+                                      )}
+                                      
+                                      {/* Diff-style changes */}
+                                      {changes.length > 0 && (
+                                        <div className="entry-diff">
+                                          {changes.map((change, changeIdx) => (
+                                            <div 
+                                              key={changeIdx} 
+                                              className={`diff-item diff-${change.type} ${change.isLongText ? 'diff-long' : ''}`}
+                                            >
+                                              <span className="diff-field">{change.field}</span>
+                                              {change.type === 'added' ? (
+                                                <div className="diff-values">
+                                                  <span className="diff-new">
+                                                    <i className="bi bi-plus-circle"></i>
+                                                    {change.value}
+                                                  </span>
+                                                </div>
+                                              ) : (
+                                                <div className="diff-values">
+                                                  {change.oldValue && (
+                                                    <span className="diff-old">
+                                                      <i className="bi bi-dash-circle"></i>
+                                                      {change.oldValue}
+                                                    </span>
+                                                  )}
+                                                  <span className="diff-new">
+                                                    <i className="bi bi-plus-circle"></i>
+                                                    {change.newValue}
+                                                  </span>
+                                                </div>
+                                              )}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="reasoning-empty">
+                            No history recorded yet
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

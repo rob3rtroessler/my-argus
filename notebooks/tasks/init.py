@@ -130,9 +130,12 @@ CREATE TABLE IF NOT EXISTS {TABLES['tasks']} (
     related_note_ids    STRING,                    -- JSON array of note/zettel IDs
     related_event_ids   STRING,                    -- JSON array of calendar event IDs
     
-    -- AI fields
+    -- AI & Optimization fields
     ai_generated        BOOLEAN,                   -- Was this task AI-suggested?
-    ai_reasoning        STRING,                    -- Why AI thinks this matters
+    ai_reasoning        STRING,                    -- Current/latest AI reasoning (for display)
+    optimization_status STRING,                    -- manual_init, ai_optimized, manual_override, ai_acknowledged
+    reasoning_history   STRING,                    -- JSON array of all changes (see defaults.py for schema)
+    last_ai_optimization_at TIMESTAMP,             -- When AI last optimized this task
     
     -- Metadata
     tags                STRING,                    -- JSON array of tags

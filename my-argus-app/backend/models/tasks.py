@@ -33,9 +33,12 @@ class TaskBase(BaseModel):
     related_note_ids: Optional[List[str]] = None
     related_event_ids: Optional[List[str]] = None
     
-    # AI
+    # AI & Optimization
     ai_generated: Optional[bool] = False
     ai_reasoning: Optional[str] = None
+    optimization_status: Optional[str] = "manual_init"  # manual_init, ai_optimized, manual_override, ai_acknowledged
+    reasoning_history: Optional[List[dict]] = None  # Array of change records
+    last_ai_optimization_at: Optional[datetime] = None
     
     # Metadata
     tags: Optional[List[str]] = None
@@ -69,6 +72,9 @@ class TaskUpdate(BaseModel):
     related_event_ids: Optional[List[str]] = None
     ai_generated: Optional[bool] = None
     ai_reasoning: Optional[str] = None
+    optimization_status: Optional[str] = None
+    reasoning_history: Optional[List[dict]] = None
+    last_ai_optimization_at: Optional[datetime] = None
     tags: Optional[List[str]] = None
 
 
