@@ -1,8 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from 'react-bootstrap';
 import { taskApiService } from '@/services/taskApiService';
+import api from '@/services/api';
 import ArgusIcon from '@/components/ArgusIcon';
 import { useSession } from '@/context/SessionContext';
+
+// Parse a datetime string as LOCAL time (not UTC)
+const parseLocalTime = (dateStr) => {
+  if (!dateStr) return null;
+  const cleaned = String(dateStr).replace(/Z$/, '').replace(/[+-]\d{2}:\d{2}$/, '');
+  const normalized = cleaned.replace(' ', 'T');
+  const match = normalized.match(/(\d{4})-(\d{2})-(\d{2})T?(\d{2})?:?(\d{2})?:?(\d{2})?/);
+  if (match) {
+    const [, year, month, day, hour = '0', min = '0', sec = '0'] = match;
+    return new Date(+year, +month - 1, +day, +hour, +min, +sec);
+  }
+  return new Date(dateStr);
+};
 
 /**
  * TaskDetailModal - Motion-style task detail view
@@ -92,6 +106,10 @@ const TaskDetailModal = ({
   // Reasoning history expansion state
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [expandedEntries, setExpandedEntries] = useState(new Set());
+  
+  // Entity history from changelog API
+  const [entityHistory, setEntityHistory] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   // Use spheres and scopes from props (passed from DashboardLayout context)
   const spheres = propSpheres;
@@ -103,13 +121,32 @@ const TaskDetailModal = ({
     return scopes.filter(s => s.sphereId === form.sphereId);
   }, [scopes, form.sphereId]);
 
+  // Load task history from changelog API
+  const loadHistory = async (id) => {
+    if (!id) return;
+    setLoadingHistory(true);
+    try {
+      console.log('[TaskDetailModal] Fetching history from API for:', id);
+      const historyData = await api.get(`/tasks/${id}/history`);
+      console.log('[TaskDetailModal] History loaded:', historyData);
+      setEntityHistory(historyData?.history || []);
+    } catch (err) {
+      console.error('[TaskDetailModal] Failed to load task history:', err);
+      setEntityHistory([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
   // Load task data
   useEffect(() => {
     if (show && taskId && !isCreateMode) {
       loadTask();
+      loadHistory(taskId);
       // Reset expansion states when opening a different task
       setHistoryExpanded(false);
       setExpandedEntries(new Set());
+      setEntityHistory([]);
     } else if (show && isCreateMode) {
       // Reset form for create mode
       setTask(null);
@@ -137,6 +174,7 @@ const TaskDetailModal = ({
       // Reset expansion states
       setHistoryExpanded(false);
       setExpandedEntries(new Set());
+      setEntityHistory([]);
     }
   }, [show, taskId, isCreateMode]);
 
@@ -154,7 +192,7 @@ const TaskDetailModal = ({
         energyLevel: data.energyLevel || null,
         sphereId: data.sphereId || null,
         scopeId: data.scopeId || null,
-        dueDate: data.dueDate ? data.dueDate.split('T')[0] : '',
+        dueDate: data.dueDate ? formatDateTimeLocal(data.dueDate) : '',
         scheduledStart: data.scheduledStart ? formatDateTimeLocal(data.scheduledStart) : '',
         scheduledEnd: data.scheduledEnd ? formatDateTimeLocal(data.scheduledEnd) : '',
         estimatedMinutes: data.estimatedMinutes || '',
@@ -174,11 +212,11 @@ const TaskDetailModal = ({
     }
   };
 
-  // Helpers
+  // Helpers - format datetime for datetime-local input
   const formatDateTimeLocal = (isoString) => {
     if (!isoString) return '';
-    const date = new Date(isoString);
-    // Format in LOCAL time for datetime-local input (not UTC)
+    const date = parseLocalTime(isoString);
+    if (!date) return '';
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
@@ -210,10 +248,30 @@ const TaskDetailModal = ({
   };
 
   // Check if task is overdue
+  // Not overdue if: completed, cancelled, no deadline, or scheduled to finish before deadline
   const isOverdue = useMemo(() => {
     if (!form.dueDate || form.status === 'completed' || form.status === 'cancelled') return false;
-    return new Date(form.dueDate) < new Date().setHours(0, 0, 0, 0);
-  }, [form.dueDate, form.status]);
+    
+    const dueDateTime = parseLocalTime(form.dueDate);
+    if (!dueDateTime) return false;
+    
+    const now = new Date();
+    
+    // If deadline is in the future, not overdue
+    if (dueDateTime > now) return false;
+    
+    // If task is scheduled and the scheduled end is before the deadline, 
+    // it's planned to be done on time - don't show as overdue
+    if (form.scheduledEnd) {
+      const scheduledEndTime = parseLocalTime(form.scheduledEnd);
+      if (scheduledEndTime && scheduledEndTime <= dueDateTime) {
+        return false; // Scheduled to complete before deadline
+      }
+    }
+    
+    // Deadline passed and not scheduled appropriately
+    return true;
+  }, [form.dueDate, form.scheduledEnd, form.status]);
 
   // Get sphere/scope info
   const selectedSphere = useMemo(() => {
@@ -293,6 +351,8 @@ const TaskDetailModal = ({
         });
         
         setHasChanges(false);
+        // Reload history to show the new change
+        loadHistory(taskId);
         onUpdate?.();
       }
     } catch (err) {
@@ -370,69 +430,6 @@ const TaskDetailModal = ({
       }
       return next;
     });
-  };
-
-  // Get optimization status display info
-  const getOptimizationStatusInfo = (status) => {
-    switch (status) {
-      case 'ai_optimized':
-        return { label: 'AI Optimized', color: '#8b5cf6', isAI: true };
-      case 'manual_override':
-        return { label: 'Manual Override', color: '#f59e0b', isAI: false };
-      case 'ai_acknowledged':
-        return { label: 'AI Acknowledged', color: '#10b981', isAI: true };
-      case 'manual_init':
-      default:
-        return { label: 'Manual Draft', color: '#6b7280', isAI: false };
-    }
-  };
-
-  // Compute diff between two history entries
-  const computeEntryDiff = (currentEntry, previousEntry) => {
-    const trackableFields = [
-      { key: 'title', label: 'Title' },
-      { key: 'description', label: 'Description' },
-      { key: 'status', label: 'Status', format: (v) => STATUS_CONFIG[v]?.label || v },
-      { key: 'priority', label: 'Priority', format: (v) => PRIORITY_CONFIG[v]?.label || v },
-      { key: 'energy_level', label: 'Energy', format: (v) => ENERGY_CONFIG[v]?.label || v },
-      { key: 'estimated_minutes', label: 'Duration', format: (v) => `${v} min` },
-      { key: 'due_date', label: 'Due Date', format: (v) => v ? new Date(v).toLocaleDateString() : null },
-      { key: 'scheduled_start', label: 'Scheduled', format: (v) => v ? new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : null },
-    ];
-
-    const changes = [];
-
-    for (const field of trackableFields) {
-      const currentValue = currentEntry[field.key];
-      const previousValue = previousEntry ? previousEntry[field.key] : undefined;
-
-      // Skip if field not present in current entry
-      if (currentValue === undefined) continue;
-
-      const formattedCurrent = field.format ? field.format(currentValue) : currentValue;
-      const formattedPrevious = previousValue !== undefined ? (field.format ? field.format(previousValue) : previousValue) : null;
-
-      if (!previousEntry) {
-        // This is an init - show as "added"
-        changes.push({
-          field: field.label,
-          type: 'added',
-          value: formattedCurrent,
-          isLongText: field.key === 'description',
-        });
-      } else if (currentValue !== previousValue) {
-        // Value changed
-        changes.push({
-          field: field.label,
-          type: 'changed',
-          oldValue: formattedPrevious,
-          newValue: formattedCurrent,
-          isLongText: field.key === 'description',
-        });
-      }
-    }
-
-    return changes;
   };
 
   // Close handler
@@ -569,36 +566,55 @@ const TaskDetailModal = ({
               </div>
             </div>
 
-            {/* Reasoning History - at bottom to use remaining space */}
+            {/* Change History - at bottom to use remaining space */}
             <div className="task-modal-v2-section task-modal-v2-section-grow">
-              <label className="task-modal-v2-label">Reasoning History</label>
+              <label className="task-modal-v2-label">Change History</label>
               
-              {/* Expandable Status Card */}
+              {/* Expandable History Card */}
               {(() => {
-                const statusInfo = getOptimizationStatusInfo(form.optimizationStatus);
-                const historyCount = form.reasoningHistory?.length || 0;
-                // Keep original order for diff computation (oldest first)
-                const originalHistory = form.reasoningHistory || [];
-                // Display in reverse (newest first)
-                const reversedHistory = [...originalHistory].reverse();
+                // Use entityHistory from changelog API (already in newest-first order)
+                const historyCount = entityHistory?.length || 0;
+                const latestEntry = entityHistory?.[0];
+                
+                // Get summary of most recent change
+                const getLatestSummary = () => {
+                  if (loadingHistory) return 'Loading...';
+                  if (!latestEntry) return 'No changes yet';
+                  
+                  const changes = latestEntry.changes || [];
+                  const isCreation = changes.length === 1 && changes[0]?.field === 'task' && changes[0]?.from === null;
+                  const isCompletion = changes.some(c => c.field === 'status' && c.to === 'completed');
+                  const isCancellation = changes.some(c => c.field === 'status' && c.to === 'cancelled');
+                  const isArgus = latestEntry.change_source === 'argus-ai';
+                  
+                  let action = 'Updated (Manual)';
+                  if (isCreation) action = 'Created';
+                  else if (isCompletion) action = 'Completed';
+                  else if (isCancellation) action = 'Cancelled';
+                  else if (isArgus) action = 'Updated (Argus AI)';
+                  
+                  const timeAgo = latestEntry.created_at 
+                    ? new Date(latestEntry.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                    : '';
+                  const by = isArgus ? 'Argus' : 'you';
+                  
+                  return `${action} ${timeAgo} by ${by}`;
+                };
                 
                 return (
                   <div className="reasoning-history-card">
-                    {/* Status Header - always visible, clickable to expand */}
+                    {/* Header - always visible, clickable to expand */}
                     <button 
                       className={`reasoning-history-header ${historyExpanded ? 'expanded' : ''}`}
                       onClick={() => setHistoryExpanded(!historyExpanded)}
                     >
-                      <div className="reasoning-status-badge" style={{ '--status-color': statusInfo.color }}>
-                        {statusInfo.isAI ? (
-                          <ArgusIcon size={14} />
-                        ) : (
-                          <i className={`bi ${form.optimizationStatus === 'manual_override' ? 'bi-pencil-square' : 'bi-person'}`}></i>
-                        )}
-                        <span>{statusInfo.label}</span>
+                      <div className="reasoning-status-badge" style={{ '--status-color': '#6366f1' }}>
+                        <i className="bi bi-clock-history"></i>
+                        <span>Change History</span>
                       </div>
                       <div className="reasoning-history-meta">
-                        <span className="history-count">{historyCount} change{historyCount !== 1 ? 's' : ''}</span>
+                        <span className="history-summary">{getLatestSummary()}</span>
+                        <span className="history-count">({historyCount})</span>
                         <i className={`bi bi-chevron-${historyExpanded ? 'up' : 'down'}`}></i>
                       </div>
                     </button>
@@ -625,45 +641,71 @@ const TaskDetailModal = ({
                         )}
                         
                         {/* History Timeline */}
-                        {historyCount > 0 ? (
+                        {loadingHistory ? (
+                          <div className="reasoning-empty">Loading history...</div>
+                        ) : historyCount > 0 ? (
                           <div className="reasoning-timeline">
-                            {reversedHistory.map((entry, displayIdx) => {
-                              // Get the original index to find previous entry
-                              const originalIdx = historyCount - 1 - displayIdx;
-                              const previousEntry = originalIdx > 0 ? originalHistory[originalIdx - 1] : null;
-                              const changes = computeEntryDiff(entry, previousEntry);
+                            {entityHistory.map((entry, idx) => {
+                              const isExpanded = expandedEntries.has(idx);
+                              const isArgus = entry.change_source === 'argus-ai';
+                              const isRule = entry.change_source === 'rule';
+                              const changes = entry.changes || [];
+                              const isCreation = changes.length === 1 && changes[0]?.field === 'task' && changes[0]?.from === null;
+                              const isCompletion = changes.some(c => c.field === 'status' && c.to === 'completed');
+                              const isCancellation = changes.some(c => c.field === 'status' && c.to === 'cancelled');
                               
-                              const isExpanded = expandedEntries.has(displayIdx);
-                              const isArgus = entry.input_type === 'argus';
+                              // Determine label and icon
+                              let entryLabel = 'Updated (Manual)';
+                              let entryIcon = 'bi-pencil';
+                              if (isCreation) {
+                                entryLabel = 'Created';
+                                entryIcon = 'bi-plus-circle';
+                              } else if (isCompletion) {
+                                entryLabel = 'Completed';
+                                entryIcon = 'bi-check-circle';
+                              } else if (isCancellation) {
+                                entryLabel = 'Cancelled';
+                                entryIcon = 'bi-x-circle';
+                              } else if (isArgus) {
+                                entryLabel = 'Updated (Argus AI)';
+                              } else if (isRule) {
+                                entryLabel = 'Updated (Rule)';
+                                entryIcon = 'bi-gear';
+                              }
                               
                               return (
                                 <div 
-                                  key={displayIdx} 
-                                  className={`reasoning-entry ${isExpanded ? 'expanded' : ''} input-${entry.input_type || 'manual'}`}
+                                  key={entry.changelog_id || idx} 
+                                  className={`reasoning-entry ${isExpanded ? 'expanded' : ''} input-${entry.change_source || 'manual'}`}
                                 >
                                   {/* Entry Summary Row - always visible */}
                                   <button 
                                     className="reasoning-entry-summary"
-                                    onClick={() => toggleEntryExpanded(displayIdx)}
+                                    onClick={() => toggleEntryExpanded(idx)}
                                   >
                                     <div className="entry-actor">
-                                      {isArgus ? (
-                                        <ArgusIcon size={12} className="entry-actor-icon" />
+                                      {isArgus && !isCompletion && !isCancellation ? (
+                                        <>
+                                          <ArgusIcon size={12} className="entry-actor-icon" />
+                                          <span>{entryLabel}</span>
+                                        </>
                                       ) : (
-                                        <i className="bi bi-person"></i>
+                                        <>
+                                          <i className={`bi ${entryIcon}`}></i>
+                                          <span>{entryLabel}</span>
+                                        </>
                                       )}
-                                      <span>{isArgus ? 'Argus' : 'You'}</span>
                                     </div>
-                                    <span className={`entry-type ${entry.change_type}`}>
-                                      {entry.change_type === 'init' ? 'Created' : 'Updated'}
+                                    <span className={`entry-type ${entry.change_source}`}>
+                                      {isCreation ? 'by you' : isArgus ? 'by Argus' : isRule ? 'by rule' : 'by you'}
                                     </span>
-                                    {changes.length > 0 && entry.change_type !== 'init' && (
+                                    {changes.length > 0 && !isCreation && !isCompletion && !isCancellation && (
                                       <span className="entry-changes-count">
                                         {changes.length} field{changes.length !== 1 ? 's' : ''}
                                       </span>
                                     )}
                                     <span className="entry-time">
-                                      {entry.timestamp ? new Date(entry.timestamp).toLocaleString('en-US', {
+                                      {entry.created_at ? new Date(entry.created_at).toLocaleString('en-US', {
                                         month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
                                       }) : ''}
                                     </span>
@@ -682,35 +724,26 @@ const TaskDetailModal = ({
                                       )}
                                       
                                       {/* Diff-style changes */}
-                                      {changes.length > 0 && (
+                                      {changes.length > 0 && !isCreation && (
                                         <div className="entry-diff">
                                           {changes.map((change, changeIdx) => (
                                             <div 
                                               key={changeIdx} 
-                                              className={`diff-item diff-${change.type} ${change.isLongText ? 'diff-long' : ''}`}
+                                              className="diff-item diff-changed"
                                             >
                                               <span className="diff-field">{change.field}</span>
-                                              {change.type === 'added' ? (
-                                                <div className="diff-values">
-                                                  <span className="diff-new">
-                                                    <i className="bi bi-plus-circle"></i>
-                                                    {change.value}
+                                              <div className="diff-values">
+                                                {change.from !== null && change.from !== undefined && (
+                                                  <span className="diff-old">
+                                                    <i className="bi bi-dash-circle"></i>
+                                                    {typeof change.from === 'object' ? JSON.stringify(change.from) : String(change.from)}
                                                   </span>
-                                                </div>
-                                              ) : (
-                                                <div className="diff-values">
-                                                  {change.oldValue && (
-                                                    <span className="diff-old">
-                                                      <i className="bi bi-dash-circle"></i>
-                                                      {change.oldValue}
-                                                    </span>
-                                                  )}
-                                                  <span className="diff-new">
-                                                    <i className="bi bi-plus-circle"></i>
-                                                    {change.newValue}
-                                                  </span>
-                                                </div>
-                                              )}
+                                                )}
+                                                <span className="diff-new">
+                                                  <i className="bi bi-plus-circle"></i>
+                                                  {typeof change.to === 'object' ? JSON.stringify(change.to) : String(change.to)}
+                                                </span>
+                                              </div>
                                             </div>
                                           ))}
                                         </div>
@@ -982,7 +1015,7 @@ const TaskDetailModal = ({
               </div>
               <div className="task-sidebar-field-value">
                 <input
-                  type="date"
+                  type="datetime-local"
                   className="task-sidebar-input"
                   value={form.dueDate}
                   onChange={(e) => updateForm({ dueDate: e.target.value })}

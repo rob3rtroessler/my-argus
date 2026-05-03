@@ -7,9 +7,13 @@ orjson>=3.10
 pydantic-settings>=2.0
 python-dotenv>=1.0
 
-# Databricks
-databricks-sql-connector>=2.9
-databricks-sdk>=0.33
+# Database (PostgreSQL)
+psycopg2-binary>=2.9       # Sync driver (includes libpq)
+asyncpg>=0.29              # Async driver for FastAPI
+
+# Databricks (legacy - can remove after migration)
+# databricks-sql-connector>=2.9
+# databricks-sdk>=0.33
 
 # Data processing
 pandas>=2.2
@@ -21,3 +25,10 @@ httpx>=0.28
 # AI
 openai>=1.40
 anthropic>=0.40
+
+# Authentication
+python-jose[cryptography]>=3.3   # JWT tokens
+google-auth>=2.29                # Google OAuth
+google-auth-oauthlib>=1.2        # OAuth flow helpers
+google-auth-httplib2>=0.2        # HTTP transport
+google-api-python-client>=2.130  # Gmail/Calendar APIs

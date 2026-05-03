@@ -43,12 +43,13 @@ const TasksPage = () => {
     loadData();
   }, []);
 
-  // Open task from URL query param (e.g., ?taskId=13)
+  // Open task from URL query param (e.g., ?taskId=task_78b72498613e or ?taskId=13)
   useEffect(() => {
     const taskIdParam = searchParams.get('taskId');
     if (taskIdParam && !loading) {
-      const taskId = parseInt(taskIdParam, 10);
-      if (!isNaN(taskId)) {
+      // Support both string IDs (task_xxx) and legacy integer IDs
+      const taskId = taskIdParam.startsWith('task_') ? taskIdParam : parseInt(taskIdParam, 10);
+      if (taskId && (typeof taskId === 'string' || !isNaN(taskId))) {
         setSelectedTaskId(taskId);
         setModalMode('edit');
         // Clear the query param so refreshing doesn't re-open

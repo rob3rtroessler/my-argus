@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Argus Bot v2.1 - Eye-shaped body, minimal lines only -->
+  
+  <!-- Antenna (just a line) -->
+  <line x1="12" y1="1" x2="12" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  
+  <!-- Body/Head (eye-shaped) -->
+  <path 
+    d="M2 10c0 0 5-6 10-6s10 6 10 6-5 6-10 6-10-6-10-6z" 
+    stroke="currentColor" 
+    stroke-width="2" 
+    fill="none"
+    stroke-linejoin="round"
+  />
+  
+  <!-- Pupil -->
+  <circle cx="12" cy="10" r="2.5" fill="currentColor"/>
+  
+  <!-- Legs (just lines) -->
+  <line x1="9" y1="16" x2="7" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="15" y1="16" x2="17" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg>

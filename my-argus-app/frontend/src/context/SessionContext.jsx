@@ -333,7 +333,16 @@ export function SessionProvider({ children }) {
     return {
       session: {
         id: session.sessionId,
-        timestamp: new Date().toISOString(),
+        current_local_time: new Date().toLocaleString('en-US', { 
+          weekday: 'long', 
+          year: 'numeric', 
+          month: 'long', 
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true 
+        }),
+        current_date: new Date().toLocaleDateString('en-CA'),
         user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
       scopes: touchedScopes,
@@ -351,7 +360,40 @@ export function SessionProvider({ children }) {
    * 
    * Context is 10-100x larger than just the tracked changes.
    */
-  const assembleFullContext = useCallback((scopes = [], spheres = [], tasks = [], events = [], messages = []) => {
+  const assembleFullContext = useCallback((
+    scopes = [], 
+    spheres = [], 
+    tasks = [], 
+    events = [], 
+    messages = [],
+    calendarWindow = [],   // All events for next 14 days
+    recentDecisions = [],  // Recent Argus decisions for learning
+    linkedDocuments = [],  // Linked Google Docs/Sheets for context
+    contextItems = []      // Principles, intentions, style, reasoning, references
+  ) => {
+    // DEBUG: Log all inputs with full scope details
+    console.log('=== ASSEMBLE FULL CONTEXT DEBUG ===');
+    console.log('[assembleFullContext] Input scopes (ALL):', scopes.map(s => ({ id: s.id, scopeId: s.scopeId, name: s.name })));
+    console.log('[assembleFullContext] Input tasks:', tasks.length);
+    if (tasks.length > 0) {
+      console.log('[assembleFullContext] Sample tasks:', tasks.slice(0, 5).map(t => ({ id: t.id, scopeId: t.scopeId, title: t.title?.substring(0, 30) })));
+    }
+    console.log('[assembleFullContext] Input events:', events.length);
+    if (events.length > 0) {
+      console.log('[assembleFullContext] Sample events:', events.slice(0, 5).map(e => ({ id: e.id, scopeId: e.scopeId, title: e.title?.substring(0, 30) })));
+    }
+    console.log('[assembleFullContext] Input messages:', messages.length);
+    if (messages.length > 0) {
+      console.log('[assembleFullContext] Sample messages:', messages.slice(0, 5).map(m => ({ id: m.id, scopeId: m.scopeId, subject: m.subject?.substring(0, 30) })));
+    }
+    console.log('[assembleFullContext] Calendar window events:', calendarWindow.length);
+    console.log('[assembleFullContext] Recent decisions:', recentDecisions.length);
+    console.log('[assembleFullContext] Touched scope IDs:', Array.from(session.touchedScopeIds));
+    
+    // Find which scopes are touched
+    const touchedScopesList = scopes.filter(s => session.touchedScopeIds.has(s.id));
+    console.log('[assembleFullContext] Touched scopes found:', touchedScopesList.map(s => ({ id: s.id, name: s.name })));
+    
     // Get items flagged for optimization
     const optimizationQueueItems = {
       tasks: tasks.filter(t => session.optimizationQueue.tasks.has(t.id)),
@@ -369,6 +411,29 @@ export function SessionProvider({ children }) {
         const scopeTasks = tasks.filter(t => t.scopeId === scope.id);
         const scopeEvents = events.filter(e => e.scopeId === scope.id);
         const scopeMessages = messages.filter(m => m.scopeId === scope.id);
+        const scopeDocs = linkedDocuments.filter(d => d.scope_id === scope.id && d.include_in_context);
+        
+        // Get context items for this scope (values, principles, intentions, reasoning, style)
+        const scopeContextItems = contextItems.filter(c => c.scope_ids?.includes(scope.id));
+        
+        // DEBUG: Log per-scope filtering with sample data
+        console.log(`[assembleFullContext] Scope "${scope.name}" (${scope.id}):`, {
+          tasksMatched: scopeTasks.length,
+          eventsMatched: scopeEvents.length,
+          messagesMatched: scopeMessages.length,
+        });
+        
+        // Show WHY tasks don't match
+        if (scopeTasks.length === 0 && tasks.length > 0) {
+          console.log(`[assembleFullContext] No tasks match scope.id="${scope.id}". First 5 task scopeIds:`,
+            tasks.slice(0, 5).map(t => ({ id: t.id, scopeId: t.scopeId, title: t.title?.substring(0, 20) }))
+          );
+        }
+        if (scopeMessages.length === 0 && messages.length > 0) {
+          console.log(`[assembleFullContext] No messages match scope.id="${scope.id}". First 5 message scopeIds:`,
+            messages.slice(0, 5).map(m => ({ id: m.id, scopeId: m.scopeId, subject: m.subject?.substring(0, 20) }))
+          );
+        }
         
         // Get changes specific to this scope
         const scopeChanges = session.changeLog.filter(c => c.scopeId === scope.id);
@@ -383,12 +448,38 @@ export function SessionProvider({ children }) {
           sphere_id: scope.sphereId,
           sphere_name: sphere?.name || 'Unknown',
           
-          // Scope definition (what this area of life is about)
+          // Scope-specific context (from Context page)
+          // Hierarchy: Values > Principles > Intentions > Reasoning > Style
+          
+          // Values specific to this scope
+          values: scopeContextItems
+            .filter(c => c.type === 'value')
+            .map(c => ({ title: c.title, content: c.content })),
+          
+          // Principles specific to this scope
+          principles: scopeContextItems
+            .filter(c => c.type === 'principle')
+            .map(c => ({ title: c.title, content: c.content })),
+          
+          // Intentions/goals for this scope
+          intentions: scopeContextItems
+            .filter(c => c.type === 'intention')
+            .map(c => ({ title: c.title, content: c.content })),
+          
+          // Reasoning patterns for this scope
+          reasoning: scopeContextItems
+            .filter(c => c.type === 'reasoning')
+            .map(c => ({ title: c.title, content: c.content })),
+          
+          // Style for this scope
+          style: scopeContextItems
+            .filter(c => c.type === 'style')
+            .map(c => ({ title: c.title, content: c.content, examples: c.examples })),
+          
+          // Legacy scope definition fields (kept for backwards compatibility)
           definition: {
             description: scope.description || null,
-            intentions: scope.intentions || [],
             constraints: scope.constraints || [],
-            style_guidelines: scope.styleGuidelines || [],
             key_relationships: scope.keyRelationships || [],
           },
           
@@ -408,6 +499,18 @@ export function SessionProvider({ children }) {
           // ALL messages in this scope
           all_messages: scopeMessages,
           
+          // Linked documents (Google Docs/Sheets) for reference
+          // Content is pre-fetched if include_in_context=true
+          linked_documents: scopeDocs.map(d => ({
+            document_id: d.document_id,
+            title: d.title,
+            mime_type: d.mime_type,
+            notes: d.notes,
+            web_view_link: d.web_view_link,
+            content: d.content || null,
+            truncated: d.truncated || false,
+          })),
+          
           // The specific changes made in this session
           session_changes: scopeChanges,
           
@@ -417,6 +520,7 @@ export function SessionProvider({ children }) {
             completed_tasks: scopeTasks.filter(t => t.status === 'completed').length,
             pending_tasks: scopeTasks.filter(t => t.status === 'pending').length,
             changes_this_session: scopeChanges.length,
+            linked_documents: scopeDocs.length,
           },
         };
       });
@@ -425,27 +529,79 @@ export function SessionProvider({ children }) {
       // Session metadata
       session: {
         id: session.sessionId,
-        timestamp: new Date().toISOString(),
+        // Explicit local time to avoid timezone confusion
+        current_local_time: new Date().toLocaleString('en-US', { 
+          weekday: 'long', 
+          year: 'numeric', 
+          month: 'long', 
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true 
+        }),
+        current_date: new Date().toLocaleDateString('en-CA'), // YYYY-MM-DD format
+        current_time_24h: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+        day_of_week: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
         user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        utc_offset: new Date().toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop(),
         started_at: session.startedAt,
         total_changes: session.changeLog.length,
       },
       
-      // User's overarching context
+      // User's global context (items with no scope assignment)
+      // Hierarchy: Values > Principles > Intentions > Reasoning > Style
       user_context: {
-        // TODO: Load from user settings/profile
-        principles: [
-          // Example: "Deep work is sacred - protect morning blocks",
-        ],
-        constraints: [
-          // Example: "No meetings before 9am",
-        ],
-        communication_style: '',
-        typical_day_structure: '',
+        // Values - highest order: Who do I want to be?
+        values: contextItems
+          .filter(c => c.type === 'value' && (!c.scope_ids || c.scope_ids.length === 0))
+          .map(c => ({ title: c.title, content: c.content })),
+        
+        // Principles - general guiding principles
+        principles: contextItems
+          .filter(c => c.type === 'principle' && (!c.scope_ids || c.scope_ids.length === 0))
+          .map(c => ({ title: c.title, content: c.content })),
+        
+        // Intentions - goals, what do I want to achieve?
+        intentions: contextItems
+          .filter(c => c.type === 'intention' && (!c.scope_ids || c.scope_ids.length === 0))
+          .map(c => ({ title: c.title, content: c.content })),
+        
+        // Reasoning - mental models, how do I approach problems?
+        reasoning: contextItems
+          .filter(c => c.type === 'reasoning' && (!c.scope_ids || c.scope_ids.length === 0))
+          .map(c => ({ title: c.title, content: c.content })),
+        
+        // Style - communication and work style
+        style: contextItems
+          .filter(c => c.type === 'style' && (!c.scope_ids || c.scope_ids.length === 0))
+          .map(c => ({ title: c.title, content: c.content, examples: c.examples })),
       },
       
       // Full context for each touched scope
       scopes: touchedScopes,
+      
+      // Calendar window: ALL events for next 14 days (for scheduling)
+      calendar_window: calendarWindow.map(e => ({
+        id: e.id,
+        title: e.title,
+        start: e.start || e.startTime,
+        end: e.end || e.endTime,
+        scopeId: e.scopeId,
+        scopeName: e.scopeName,
+        eventType: e.eventType || 'event',
+        location: e.location,
+      })),
+      
+      // Recent Argus decisions (for learning from user patterns)
+      recent_decisions: recentDecisions.slice(0, 30).map(d => ({
+        decision_id: d.decision_id,
+        action: d.action,
+        entity_type: d.entity_type,
+        user_action: d.user_action, // accepted, rejected, modified
+        certainty: d.certainty,
+        reasoning_summary: d.reasoning_summary,
+        created_at: d.created_at,
+      })),
       
       // Items explicitly flagged for AI optimization
       optimization_queue: {

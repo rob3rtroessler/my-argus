@@ -1,10 +1,24 @@
 import React from 'react';
 
+// Parse a datetime string as LOCAL time (not UTC)
+const parseLocalTime = (dateStr) => {
+  if (!dateStr) return new Date();
+  const cleaned = String(dateStr).replace(/Z$/, '').replace(/[+-]\d{2}:\d{2}$/, '');
+  const normalized = cleaned.replace(' ', 'T');
+  const match = normalized.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):?(\d{2})?/);
+  if (match) {
+    const [, year, month, day, hour, min, sec = '0'] = match;
+    return new Date(+year, +month - 1, +day, +hour, +min, +sec);
+  }
+  return new Date(dateStr);
+};
+
 /**
  * TimeBlock
  * 
  * A positioned block in the time grid representing an event or task block.
  * Height and position are calculated based on start/end times.
+ * Supports drag-and-drop for rescheduling.
  */
 const TimeBlock = ({ 
   item, 
@@ -12,18 +26,34 @@ const TimeBlock = ({
   startHour = 6, 
   hourHeight = 60,
   onClick,
+  onDragStart,
   style = {}
 }) => {
-  const startTime = new Date(item.start);
-  const endTime = new Date(item.end);
+  const startTime = parseLocalTime(item.start);
+  const endTime = parseLocalTime(item.end);
   
-  // Calculate position and height
+  // Calculate duration in minutes using full timestamps (handles multi-day spans)
+  const durationMs = endTime.getTime() - startTime.getTime();
+  let durationMinutes = Math.round(durationMs / (1000 * 60));
+  
+  // Sanity checks for duration
+  if (durationMinutes <= 0) {
+    console.warn('[TimeBlock] Invalid duration for item:', item.title, { start: item.start, end: item.end, durationMinutes });
+    durationMinutes = 60; // Default to 1 hour
+  }
+  if (durationMinutes > 24 * 60) {
+    console.warn('[TimeBlock] Duration exceeds 24 hours, capping:', item.title, durationMinutes);
+    durationMinutes = 24 * 60; // Cap at 24 hours for display
+  }
+  
+  // Calculate position based on start time within the day
   const startMinutes = startTime.getHours() * 60 + startTime.getMinutes();
-  const endMinutes = endTime.getHours() * 60 + endTime.getMinutes();
-  const duration = endMinutes - startMinutes;
-  
   const top = ((startMinutes - startHour * 60) / 60) * hourHeight;
-  const height = Math.max((duration / 60) * hourHeight, 24); // Min height 24px
+  
+  // Calculate height, but cap it so it doesn't extend past the grid
+  const maxVisibleMinutes = (24 - startTime.getHours()) * 60 - startTime.getMinutes();
+  const displayDuration = Math.min(durationMinutes, maxVisibleMinutes);
+  const height = Math.max((displayDuration / 60) * hourHeight, 24); // Min height 24px
   
   const formatTime = (date) => {
     return date.toLocaleTimeString('en-US', { 
@@ -35,16 +65,25 @@ const TimeBlock = ({
 
   const isEvent = item.type === 'event';
   const isCompact = height < 50;
+  const isCompleted = item.status === 'completed' || item.status === 'done';
+
+  // Drag handlers
+  const handleDragStart = (e) => {
+    e.dataTransfer.effectAllowed = 'move';
+    onDragStart?.(item, e);
+  };
 
   return (
     <div 
-      className={`time-block ${isEvent ? 'time-block-event' : 'time-block-task'} ${isCompact ? 'compact' : ''}`}
+      className={`time-block ${isEvent ? 'time-block-event' : 'time-block-task'} ${isCompact ? 'compact' : ''} ${isCompleted ? 'completed' : ''}`}
       style={{
         '--bucket-color': bucket?.color || '#666',
         top: `${top}px`,
         height: `${height}px`,
         ...style,
       }}
+      draggable
+      onDragStart={handleDragStart}
       onClick={() => onClick?.(item)}
     >
       <div className="time-block-content">

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Modal, Form } from 'react-bootstrap';
+import { Modal, Form, Spinner } from 'react-bootstrap';
 import { zettelService } from '@/services/storage';
 import NoteDetailModal from '@/components/NoteDetailModal';
+import api from '@/services/api';
 
 /**
  * ZettelkastenPage
@@ -12,7 +13,8 @@ import NoteDetailModal from '@/components/NoteDetailModal';
  */
 const ZettelkastenPage = () => {
   const { 
-    scopes, 
+    scopes,
+    spheres,
     activeScopeFilter,
     getScopeColor,
     allTags,
@@ -33,13 +35,102 @@ const ZettelkastenPage = () => {
     tags: '',
     scopeIds: [],
   });
+  
+  // Linked documents state
+  const [showDocBrowser, setShowDocBrowser] = useState(false);
+  const [driveFiles, setDriveFiles] = useState([]);
+  const [linkedDocs, setLinkedDocs] = useState([]);
+  const [loadingDrive, setLoadingDrive] = useState(false);
+  const [driveSearch, setDriveSearch] = useState('');
+  const [linkingDoc, setLinkingDoc] = useState(null); // Doc being linked (for classification)
+  const [linkScopeId, setLinkScopeId] = useState(null);
+  const [linkSphereId, setLinkSphereId] = useState(null);
 
   useEffect(() => {
     loadData();
+    loadLinkedDocs();
   }, []);
 
   const loadData = () => {
     setZettel(zettelService.getAll());
+  };
+  
+  const loadLinkedDocs = async () => {
+    try {
+      const docs = await api.get('/documents');
+      setLinkedDocs(docs || []);
+    } catch (err) {
+      console.error('Failed to load linked docs:', err);
+    }
+  };
+  
+  const loadDriveFiles = async (searchQuery = '') => {
+    setLoadingDrive(true);
+    try {
+      const params = {};
+      if (searchQuery) params.query = searchQuery;
+      const result = await api.get('/documents/drive', { params });
+      setDriveFiles(result.files || []);
+    } catch (err) {
+      console.error('Failed to load drive files:', err);
+      setDriveFiles([]);
+    } finally {
+      setLoadingDrive(false);
+    }
+  };
+  
+  const handleOpenDocBrowser = () => {
+    setShowDocBrowser(true);
+    loadDriveFiles();
+  };
+  
+  const handleLinkDocument = async (file) => {
+    // Open classification selection for this file
+    setLinkingDoc(file);
+    setLinkScopeId(null);
+    setLinkSphereId(null);
+  };
+  
+  const confirmLinkDocument = async () => {
+    if (!linkingDoc) return;
+    
+    try {
+      await api.post('/documents/link', {
+        document_id: linkingDoc.id,
+        title: linkingDoc.name,
+        mime_type: linkingDoc.mimeType,
+        description: linkingDoc.description,
+        icon_link: linkingDoc.iconLink,
+        thumbnail_link: linkingDoc.thumbnailLink,
+        web_view_link: linkingDoc.webViewLink,
+        created_time: linkingDoc.createdTime,
+        modified_time: linkingDoc.modifiedTime,
+        scope_id: linkScopeId || null,
+        sphere_id: linkSphereId || null,
+      });
+      
+      // Refresh lists
+      await loadLinkedDocs();
+      await loadDriveFiles(driveSearch);
+      setLinkingDoc(null);
+      setLinkScopeId(null);
+      setLinkSphereId(null);
+    } catch (err) {
+      console.error('Failed to link document:', err);
+      alert(err.message || 'Failed to link document');
+    }
+  };
+  
+  const handleUnlinkDocument = async (docId) => {
+    if (!confirm('Unlink this document from Argus?')) return;
+    
+    try {
+      await api.delete(`/documents/${docId}`);
+      await loadLinkedDocs();
+      await loadDriveFiles(driveSearch);
+    } catch (err) {
+      console.error('Failed to unlink document:', err);
+    }
   };
 
   // Filtered zettel based on search, tag, and scope
@@ -70,6 +161,30 @@ const ZettelkastenPage = () => {
 
     return filtered;
   }, [zettel, searchQuery, selectedTag, activeScopeFilter]);
+
+  // Filter linked documents by scope and search
+  const filteredLinkedDocs = useMemo(() => {
+    let filtered = [...linkedDocs];
+
+    // Filter by search query
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(d =>
+        d.title?.toLowerCase().includes(query) ||
+        d.notes?.toLowerCase().includes(query)
+      );
+    }
+
+    // Filter by scope (activeScopeFilter)
+    if (activeScopeFilter) {
+      filtered = filtered.filter(d => d.scope_id === activeScopeFilter);
+    }
+
+    // Sort by modified time (newest first)
+    filtered.sort((a, b) => new Date(b.modified_time || b.first_linked_at) - new Date(a.modified_time || a.first_linked_at));
+
+    return filtered;
+  }, [linkedDocs, searchQuery, activeScopeFilter]);
 
   const handleCreateZettel = () => {
     const tags = newZettel.tags
@@ -130,7 +245,7 @@ const ZettelkastenPage = () => {
         <div className="tile-header notes-tile-header">
           <div className="notes-tile-title">
             <span className="tile-title">Notes</span>
-            <span className="notes-tile-count">{filteredZettel.length}</span>
+            <span className="notes-tile-count">{filteredZettel.length + filteredLinkedDocs.length}</span>
           </div>
 
           <div className="notes-tile-actions">
@@ -211,6 +326,15 @@ const ZettelkastenPage = () => {
             )}
 
             <button 
+              className="action-badge"
+              onClick={handleOpenDocBrowser}
+              title="Link a Google Doc or spreadsheet"
+            >
+              <i className="bi bi-file-earmark-plus"></i>
+              Connect Doc
+            </button>
+            
+            <button 
               className="action-badge primary"
               onClick={() => setShowCreateModal(true)}
             >
@@ -222,17 +346,73 @@ const ZettelkastenPage = () => {
 
         {/* Tile Body - Notes Grid */}
         <div className="tile-body notes-tile-body">
-          {filteredZettel.length === 0 ? (
+          {filteredZettel.length === 0 && filteredLinkedDocs.length === 0 ? (
             <div className="notes-empty">
               <p>No notes found</p>
               <span>
                 {(searchQuery || selectedTag || activeScopeFilter) 
                   ? 'Try adjusting your filters' 
-                  : 'Create your first note'}
+                  : 'Create your first note or connect a document'}
               </span>
             </div>
           ) : (
             <div className="notes-grid">
+              {/* Linked Documents */}
+              {filteredLinkedDocs.map(doc => (
+                <div 
+                  key={`doc-${doc.document_id}`} 
+                  className="note-card linked-doc-card"
+                  onClick={() => window.open(doc.web_view_link, '_blank')}
+                >
+                  <div className="linked-doc-badge">
+                    <i className={`bi ${
+                      doc.mime_type?.includes('spreadsheet') ? 'bi-file-earmark-spreadsheet' :
+                      doc.mime_type?.includes('document') ? 'bi-file-earmark-text' :
+                      doc.mime_type?.includes('presentation') ? 'bi-file-earmark-slides' :
+                      'bi-file-earmark'
+                    }`}></i>
+                    <span>
+                      {doc.mime_type?.includes('spreadsheet') ? 'Sheet' :
+                       doc.mime_type?.includes('document') ? 'Doc' :
+                       doc.mime_type?.includes('presentation') ? 'Slides' :
+                       'File'}
+                    </span>
+                  </div>
+                  <h6 className="note-card-title">{doc.title}</h6>
+                  {doc.notes && (
+                    <div className="note-card-content">
+                      {doc.notes.substring(0, 100)}
+                      {doc.notes.length > 100 && '...'}
+                    </div>
+                  )}
+                  <div className="note-card-footer">
+                    <div className="note-card-scopes">
+                      {doc.scope_id && (
+                        <span
+                          className="scope-dot"
+                          style={{ backgroundColor: getScopeColorById(doc.scope_id) }}
+                          title={getScopeName(doc.scope_id)}
+                        ></span>
+                      )}
+                    </div>
+                    <span className="note-card-date">
+                      {doc.modified_time ? formatRelativeTime(doc.modified_time) : 'Linked'}
+                    </span>
+                  </div>
+                  <button 
+                    className="linked-doc-unlink"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleUnlinkDocument(doc.document_id);
+                    }}
+                    title="Unlink document"
+                  >
+                    <i className="bi bi-x-lg"></i>
+                  </button>
+                </div>
+              ))}
+              
+              {/* Regular Notes */}
               {filteredZettel.map(z => (
                 <div 
                   key={z.id} 
@@ -381,6 +561,203 @@ const ZettelkastenPage = () => {
           refreshTags?.();
         }}
       />
+      
+      {/* Document Browser Modal */}
+      <Modal show={showDocBrowser} onHide={() => { setShowDocBrowser(false); setLinkingDoc(null); }} centered size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>
+            <i className="bi bi-google me-2"></i>
+            Connect Google Document
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body style={{ maxHeight: '60vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          {/* Linking confirmation view */}
+          {linkingDoc ? (
+            <div className="link-doc-confirm">
+              <div className="link-doc-info">
+                <i className={`bi ${
+                  linkingDoc.mimeType?.includes('spreadsheet') ? 'bi-file-earmark-spreadsheet' :
+                  linkingDoc.mimeType?.includes('document') ? 'bi-file-earmark-text' :
+                  linkingDoc.mimeType?.includes('presentation') ? 'bi-file-earmark-slides' :
+                  'bi-file-earmark'
+                } link-doc-icon`}></i>
+                <div>
+                  <h6>{linkingDoc.name}</h6>
+                  <small className="text-muted">
+                    {linkingDoc.modifiedTime && `Modified ${new Date(linkingDoc.modifiedTime).toLocaleDateString()}`}
+                  </small>
+                </div>
+              </div>
+              
+              <Form.Group className="mt-3">
+                <Form.Label>Sphere (optional)</Form.Label>
+                <Form.Select 
+                  size="sm"
+                  value={linkSphereId || ''}
+                  onChange={(e) => {
+                    setLinkSphereId(e.target.value || null);
+                    setLinkScopeId(null); // Reset scope when sphere changes
+                  }}
+                >
+                  <option value="">Select sphere...</option>
+                  {spheres?.map(sphere => (
+                    <option key={sphere.id} value={sphere.id}>{sphere.name}</option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
+              
+              <Form.Group className="mt-3">
+                <Form.Label>Scope (optional)</Form.Label>
+                <div className="scope-select-chips">
+                  {scopes
+                    ?.filter(s => !linkSphereId || s.sphere_id === linkSphereId)
+                    .map(scope => {
+                      const isSelected = linkScopeId === scope.id;
+                      const color = getScopeColor ? getScopeColor(scope) : scope.color;
+                      return (
+                        <button
+                          key={scope.id}
+                          type="button"
+                          className={`scope-select-chip ${isSelected ? 'selected' : ''}`}
+                          style={{ '--scope-color': color }}
+                          onClick={() => setLinkScopeId(isSelected ? null : scope.id)}
+                        >
+                          <span className="scope-chip-dot" style={{ background: color }}></span>
+                          {scope.name}
+                        </button>
+                      );
+                    })}
+                  {linkSphereId && scopes?.filter(s => s.sphere_id === linkSphereId).length === 0 && (
+                    <span className="text-muted small">No scopes in this sphere</span>
+                  )}
+                </div>
+              </Form.Group>
+              
+              <div className="mt-4 d-flex gap-2 justify-content-end">
+                <button className="btn btn-outline-secondary" onClick={() => setLinkingDoc(null)}>
+                  Back
+                </button>
+                <button className="btn btn-primary" onClick={confirmLinkDocument}>
+                  <i className="bi bi-link-45deg me-1"></i>
+                  Link Document
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Search */}
+              <div className="doc-browser-search mb-3">
+                <div className="input-group">
+                  <span className="input-group-text"><i className="bi bi-search"></i></span>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="Search your Google Drive..."
+                    value={driveSearch}
+                    onChange={(e) => setDriveSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && loadDriveFiles(driveSearch)}
+                  />
+                  <button className="btn btn-outline-secondary" onClick={() => loadDriveFiles(driveSearch)}>
+                    Search
+                  </button>
+                </div>
+              </div>
+              
+              {/* Linked docs section */}
+              {linkedDocs.length > 0 && (
+                <div className="linked-docs-section mb-3">
+                  <h6 className="text-muted mb-2">
+                    <i className="bi bi-link-45deg me-1"></i>
+                    Linked Documents ({linkedDocs.length})
+                  </h6>
+                  <div className="linked-docs-list">
+                    {linkedDocs.map(doc => (
+                      <div key={doc.document_id} className="linked-doc-item">
+                        <i className="bi bi-file-earmark-text"></i>
+                        <span className="linked-doc-title">{doc.title}</span>
+                        {doc.scope_id && (
+                          <span 
+                            className="scope-dot" 
+                            style={{ backgroundColor: getScopeColorById(doc.scope_id) }}
+                            title={getScopeName(doc.scope_id)}
+                          ></span>
+                        )}
+                        <a 
+                          href={doc.web_view_link} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="linked-doc-action"
+                          title="Open in Google"
+                        >
+                          <i className="bi bi-box-arrow-up-right"></i>
+                        </a>
+                        <button 
+                          className="linked-doc-action text-danger"
+                          onClick={() => handleUnlinkDocument(doc.document_id)}
+                          title="Unlink"
+                        >
+                          <i className="bi bi-x-lg"></i>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {/* Drive files */}
+              <div className="drive-files-section" style={{ flex: 1, overflowY: 'auto' }}>
+                <h6 className="text-muted mb-2">
+                  <i className="bi bi-cloud me-1"></i>
+                  Google Drive
+                </h6>
+                
+                {loadingDrive ? (
+                  <div className="text-center py-4">
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    Loading files...
+                  </div>
+                ) : driveFiles.length === 0 ? (
+                  <div className="text-center text-muted py-4">
+                    <i className="bi bi-folder2-open d-block mb-2" style={{ fontSize: '2rem' }}></i>
+                    {driveSearch ? 'No files found' : 'Search to find files'}
+                  </div>
+                ) : (
+                  <div className="drive-files-list">
+                    {driveFiles.map(file => (
+                      <div 
+                        key={file.id} 
+                        className={`drive-file-item ${file.isLinked ? 'linked' : ''}`}
+                      >
+                        <i className={`bi ${
+                          file.mimeType?.includes('spreadsheet') ? 'bi-file-earmark-spreadsheet text-success' :
+                          file.mimeType?.includes('document') ? 'bi-file-earmark-text text-primary' :
+                          file.mimeType?.includes('presentation') ? 'bi-file-earmark-slides text-warning' :
+                          file.mimeType?.includes('folder') ? 'bi-folder text-secondary' :
+                          'bi-file-earmark'
+                        }`}></i>
+                        <span className="drive-file-name">{file.name}</span>
+                        <span className="drive-file-date">
+                          {file.modifiedTime && new Date(file.modifiedTime).toLocaleDateString()}
+                        </span>
+                        {file.isLinked ? (
+                          <span className="badge bg-success">Linked</span>
+                        ) : (
+                          <button 
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => handleLinkDocument(file)}
+                          >
+                            <i className="bi bi-link-45deg"></i> Link
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </Modal.Body>
+      </Modal>
     </div>
   );
 };

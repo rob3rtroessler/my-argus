@@ -151,11 +151,20 @@ const SpheresPage = () => {
   
   // Modal state
   const [showSphereModal, setShowSphereModal] = useState(false);
+  const [showEditSphereModal, setShowEditSphereModal] = useState(false);
   const [showScopeModal, setShowScopeModal] = useState(false);
   const [showEditScopeModal, setShowEditScopeModal] = useState(false);
   const [selectedSphereId, setSelectedSphereId] = useState(null);
   
   const [newSphere, setNewSphere] = useState({
+    name: '',
+    description: '',
+    color: '#6366f1',
+    icon: 'bi-briefcase',
+  });
+  
+  const [editSphere, setEditSphere] = useState({
+    id: null,
     name: '',
     description: '',
     color: '#6366f1',
@@ -228,12 +237,59 @@ const SpheresPage = () => {
     }
   };
 
-  const handleDeleteSphere = (id, e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (window.confirm('Delete this sphere and all its scopes?')) {
-      sphereService.delete(id);
+  const handleOpenEditSphereModal = (sphere, e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    setEditSphere({
+      id: sphere.id,
+      name: sphere.name || '',
+      description: sphere.description || '',
+      color: sphere.color || '#6366f1',
+      icon: sphere.icon || 'bi-briefcase',
+    });
+    setShowEditSphereModal(true);
+  };
+
+  const [isUpdatingSphere, setIsUpdatingSphere] = useState(false);
+
+  const handleUpdateSphere = async () => {
+    if (!editSphere.name.trim() || isUpdatingSphere) return;
+    
+    setIsUpdatingSphere(true);
+    try {
+      await sphereApiService.update(editSphere.id, {
+        name: editSphere.name.trim(),
+        description: editSphere.description,
+        color: editSphere.color,
+        icon: editSphere.icon,
+      });
+      setShowEditSphereModal(false);
       refreshData?.();
+    } catch (error) {
+      console.error('Failed to update sphere:', error);
+      alert('Failed to update sphere. Please try again.');
+    } finally {
+      setIsUpdatingSphere(false);
+    }
+  };
+
+  const [isDeletingSphere, setIsDeletingSphere] = useState(false);
+
+  const handleDeleteSphere = async (id, e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (!window.confirm('Delete this sphere and all its scopes?')) return;
+    
+    setIsDeletingSphere(true);
+    try {
+      await sphereApiService.delete(id, true); // hard delete
+      setShowEditSphereModal(false);
+      refreshData?.();
+    } catch (error) {
+      console.error('Failed to delete sphere:', error);
+      alert('Failed to delete sphere. Please try again.');
+    } finally {
+      setIsDeletingSphere(false);
     }
   };
 
@@ -273,17 +329,27 @@ const SpheresPage = () => {
     }
   };
 
-  const handleDeleteScope = (id) => {
-    if (window.confirm('Delete this scope?')) {
-      scopeService.delete(id);
+  const [isDeletingScope, setIsDeletingScope] = useState(false);
+
+  const handleDeleteScope = async (id) => {
+    if (!window.confirm('Delete this scope?')) return;
+    
+    setIsDeletingScope(true);
+    try {
+      await scopeApiService.delete(id, true); // hard delete
       setShowEditScopeModal(false);
       refreshData?.();
+    } catch (error) {
+      console.error('Failed to delete scope:', error);
+      alert('Failed to delete scope. Please try again.');
+    } finally {
+      setIsDeletingScope(false);
     }
   };
 
   const handleOpenEditScopeModal = (scope, e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    e?.preventDefault();
+    e?.stopPropagation();
     setEditScope({
       id: scope.id,
       sphereId: scope.sphereId,
@@ -297,23 +363,26 @@ const SpheresPage = () => {
     setShowEditScopeModal(true);
   };
 
-  const handleUpdateScope = () => {
-    const keywords = editScope.keywords
-      .split(',')
-      .map(k => k.trim().toLowerCase())
-      .filter(k => k.length > 0);
+  const [isUpdatingScope, setIsUpdatingScope] = useState(false);
 
-    scopeService.update(editScope.id, {
-      name: editScope.name,
-      description: editScope.description,
-      color: editScope.color || null,
-      keywords,
-      sharedWith: editScope.sharedWith,
-      status: editScope.status,
-    });
-
-    setShowEditScopeModal(false);
-    refreshData?.();
+  const handleUpdateScope = async () => {
+    if (!editScope.name.trim() || isUpdatingScope) return;
+    
+    setIsUpdatingScope(true);
+    try {
+      await scopeApiService.update(editScope.id, {
+        name: editScope.name.trim(),
+        description: editScope.description,
+        color: editScope.color,  // Send empty string to clear, or color value
+      });
+      setShowEditScopeModal(false);
+      refreshData?.();
+    } catch (error) {
+      console.error('Failed to update scope:', error);
+      alert('Failed to update scope. Please try again.');
+    } finally {
+      setIsUpdatingScope(false);
+    }
   };
 
   const handleSeedDemo = () => {
@@ -459,6 +528,13 @@ const SpheresPage = () => {
                           <i className="bi bi-plus-circle"></i>
                         </button>
                         <button
+                          className="sphere-section-btn"
+                          onClick={(e) => handleOpenEditSphereModal(sphere, e)}
+                          title="Edit sphere"
+                        >
+                          <i className="bi bi-pencil"></i>
+                        </button>
+                        <button
                           className="sphere-section-btn danger"
                           onClick={(e) => handleDeleteSphere(sphere.id, e)}
                           title="Delete sphere"
@@ -586,6 +662,125 @@ const SpheresPage = () => {
               'Create Sphere'
             )}
           </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Edit Sphere Modal */}
+      <Modal show={showEditSphereModal} onHide={() => setShowEditSphereModal(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Edit Sphere</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form>
+            <Form.Group className="mb-3">
+              <Form.Label>Name</Form.Label>
+              <Form.Control
+                type="text"
+                placeholder="e.g., Work, Health, Family"
+                value={editSphere.name}
+                onChange={(e) => setEditSphere({ ...editSphere, name: e.target.value })}
+                autoFocus
+              />
+            </Form.Group>
+
+            <Form.Group className="mb-3">
+              <Form.Label>Description</Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={2}
+                placeholder="What is this life domain about?"
+                value={editSphere.description}
+                onChange={(e) => setEditSphere({ ...editSphere, description: e.target.value })}
+              />
+            </Form.Group>
+
+            <Form.Group className="mb-3">
+              <Form.Label>Color</Form.Label>
+              <div className="color-picker">
+                {COLORS.map(color => (
+                  <button
+                    key={color.value}
+                    type="button"
+                    className={`color-option ${editSphere.color === color.value ? 'selected' : ''}`}
+                    style={{ backgroundColor: color.value }}
+                    onClick={() => setEditSphere({ ...editSphere, color: color.value })}
+                    title={color.name}
+                  />
+                ))}
+              </div>
+            </Form.Group>
+
+            <Form.Group className="mb-3">
+              <Form.Label>Icon</Form.Label>
+              <div className="icon-picker-categories">
+                {SPHERE_ICON_CATEGORIES.map(category => (
+                  <div key={category.name} className="icon-category">
+                    <div className="icon-category-name">{category.name}</div>
+                    <div className="icon-category-icons">
+                      {category.icons.map(({ icon, label }) => (
+                        <button
+                          key={icon}
+                          type="button"
+                          className={`icon-option ${editSphere.icon === icon ? 'selected' : ''}`}
+                          onClick={() => setEditSphere({ ...editSphere, icon })}
+                          style={{ 
+                            color: editSphere.icon === icon ? editSphere.color : undefined,
+                            borderColor: editSphere.icon === icon ? editSphere.color : undefined,
+                          }}
+                          title={label}
+                        >
+                          <i className={icon}></i>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Form.Group>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer className="d-flex justify-content-between">
+          <Button 
+            variant="outline-danger" 
+            onClick={(e) => handleDeleteSphere(editSphere.id, e)}
+            disabled={isUpdatingSphere || isDeletingSphere}
+          >
+            {isDeletingSphere ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                Deleting...
+              </>
+            ) : (
+              <>
+                <i className="bi bi-trash me-1"></i>
+                Delete
+              </>
+            )}
+          </Button>
+          <div>
+            <Button 
+              variant="outline-secondary" 
+              onClick={() => setShowEditSphereModal(false)} 
+              disabled={isUpdatingSphere || isDeletingSphere}
+              className="me-2"
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              onClick={handleUpdateSphere}
+              disabled={!editSphere.name.trim() || isUpdatingSphere || isDeletingSphere}
+            >
+              {isUpdatingSphere ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
+            </Button>
+          </div>
         </Modal.Footer>
       </Modal>
 
@@ -783,20 +978,41 @@ const SpheresPage = () => {
           <Button 
             variant="outline-danger" 
             onClick={() => handleDeleteScope(editScope.id)}
+            disabled={isUpdatingScope || isDeletingScope}
           >
-            <i className="bi bi-trash me-1"></i>
-            Delete Scope
+            {isDeletingScope ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                Deleting...
+              </>
+            ) : (
+              <>
+                <i className="bi bi-trash me-1"></i>
+                Delete Scope
+              </>
+            )}
           </Button>
           <div className="d-flex gap-2">
-            <Button variant="outline-secondary" onClick={() => setShowEditScopeModal(false)}>
+            <Button 
+              variant="outline-secondary" 
+              onClick={() => setShowEditScopeModal(false)}
+              disabled={isUpdatingScope || isDeletingScope}
+            >
               Cancel
             </Button>
             <Button 
               variant="primary" 
               onClick={handleUpdateScope}
-              disabled={!editScope.name.trim()}
+              disabled={!editScope.name.trim() || isUpdatingScope || isDeletingScope}
             >
-              Save Changes
+              {isUpdatingScope ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
             </Button>
           </div>
         </Modal.Footer>
