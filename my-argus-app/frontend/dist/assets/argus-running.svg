@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Argus Running - Rushing to help! (wants_optimization) -->
+  
+  <!-- Antenna (swept back from speed) -->
+  <path d="M10 3 Q8 2.5 7 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+  
+  <!-- Body/Head (eye-shaped, tilted forward for motion) -->
+  <path 
+    d="M3 9c0 0 3-4 7.5-4s7.5 4 7.5 4-3 4-7.5 4-7.5-4-7.5-4z" 
+    stroke="currentColor" 
+    stroke-width="2" 
+    fill="none"
+    stroke-linejoin="round"
+  />
+  
+  <!-- Eager eye (big pupil, excited) -->
+  <circle cx="10.5" cy="9" r="3" fill="currentColor"/>
+  
+  <!-- Arms UP (ready to help!) -->
+  <line x1="3.5" y1="9" x2="0.5" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="18" y1="9" x2="21" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  
+  <!-- Small hands waving -->
+  <circle cx="0.5" cy="4.5" r="0.8" fill="currentColor"/>
+  <circle cx="21.5" cy="4.5" r="0.8" fill="currentColor"/>
+  
+  <!-- Running legs (dynamic pose) -->
+  <line x1="8" y1="13" x2="4" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="13" y1="13" x2="17" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  
+  <!-- Running feet -->
+  <line x1="2.5" y1="18" x2="5" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="16" y1="16" x2="18.5" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  
+  <!-- Speed lines -->
+  <line x1="20" y1="8" x2="23" y2="8" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity="0.5"/>
+  <line x1="20" y1="10" x2="22" y2="10" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity="0.5"/>
+</svg>

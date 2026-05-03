@@ -2,102 +2,137 @@
 """
 FastAPI dependencies for authentication and database connections.
 
-Simplified for personal use - no complex RBAC.
-Supports both:
-- App mode: OBO token from Databricks Apps
-- Local mode: PAT token from environment
+PostgreSQL version - simplified for personal use.
 """
 import os
 import contextlib
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Generator, Optional, List, Dict, Any
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
-from databricks import sql as dbsql
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+from .config import settings
 
 
 class User(BaseModel):
     """Current user info."""
-    email: str
-    mode: str  # "app" | "local"
+    user_id: int = 1  # Default user for single-user mode
+    email: str = "developer@local"
+    username: str = "developer"
+    name: Optional[str] = None
+    picture: Optional[str] = None
 
 
-def _host() -> str:
-    """Get Databricks host from env."""
-    h = (os.getenv("DATABRICKS_HOST") or os.getenv("DATABRICKS_WORKSPACE_URL") or "").strip().rstrip("/")
-    if not h:
-        raise RuntimeError("Missing DATABRICKS_HOST environment variable")
-    if not h.startswith(("http://", "https://")):
-        h = "https://" + h
-    return h
-
-
-def _http_path() -> str:
-    """Get Databricks SQL Warehouse HTTP path from env."""
-    p = (os.getenv("DATABRICKS_HTTP_PATH") or os.getenv("DATABRICKS_SQL_HTTP_PATH") or "").strip()
-    if not p:
-        raise RuntimeError("Missing DATABRICKS_HTTP_PATH environment variable")
-    return p
-
-
-async def get_auth_token(req: Request) -> dict:
+async def get_current_user(req: Request) -> User:
     """
-    Extract authentication token.
+    Get current user info from JWT cookie or fall back to default user.
     
-    - App mode: Uses OBO token from X-Forwarded-Access-Token header
-    - Local mode: Uses PAT from DATABRICKS_TOKEN env var
+    This supports both:
+    1. Real Google OAuth users (JWT cookie present)
+    2. Development mode (no auth, uses default user)
     """
-    # Check for OBO token (Databricks Apps mode)
-    obo = req.headers.get("X-Forwarded-Access-Token")
-    if obo:
-        return {"mode": "app", "token": obo}
+    from backend.services import jwt_service
     
-    # Fall back to PAT (local development mode)
-    pat = os.getenv("DATABRICKS_TOKEN")
-    if pat:
-        return {"mode": "local", "token": pat}
+    # Try to get JWT from cookie
+    token = req.cookies.get(jwt_service.COOKIE_NAME)
     
-    raise HTTPException(401, "Missing authentication token")
+    if token:
+        # Validate JWT and get user info
+        user_info = jwt_service.get_user_from_token(token)
+        if user_info:
+            return User(
+                user_id=user_info["user_id"],
+                email=user_info["email"],
+                username=user_info["email"].split("@")[0],
+                name=user_info.get("name"),
+            )
+    
+    # Fall back to default user for development
+    # This allows the app to work without being logged in during dev
+    return User()
 
 
-async def get_current_user(
-    req: Request,
-    auth: dict = Depends(get_auth_token),
-) -> User:
+def get_db_connection() -> Generator:
     """
-    Get current user info.
-    
-    - App mode: Extract from X-Forwarded-* headers
-    - Local mode: Use configured email or default
-    """
-    if auth["mode"] == "app":
-        email = req.headers.get("X-Forwarded-Email", "unknown@local")
-    else:
-        # Local dev - use env var or default
-        email = os.getenv("LOCAL_USER_EMAIL", "developer@local")
-    
-    print(f"[AUTH] User: {email}, Mode: {auth['mode']}")
-    
-    return User(email=email, mode=auth["mode"])
-
-
-async def get_db_connection(
-    auth: dict = Depends(get_auth_token),
-) -> AsyncGenerator:
-    """
-    Yield a Databricks SQL connection with auto-cleanup.
+    Yield a PostgreSQL connection with auto-cleanup.
     
     Connection is created per-request and closed after response.
+    Uses RealDictCursor to return rows as dictionaries.
     """
-    host = _host()
-    http_path = _http_path()
-    
-    conn = dbsql.connect(
-        server_hostname=host.replace("https://", "").replace("http://", ""),
-        http_path=http_path,
-        access_token=auth["token"]
+    conn = psycopg2.connect(
+        host=settings.db_host,
+        port=settings.db_port,
+        dbname=settings.db_name,
+        user=settings.db_user,
+        password=settings.db_password,
+        cursor_factory=RealDictCursor
     )
     try:
         yield conn
     finally:
         with contextlib.suppress(Exception):
             conn.close()
+
+
+# Alias for FastAPI dependency injection
+get_db = get_db_connection
+
+
+class Database:
+    """
+    Database helper class for executing queries.
+    
+    Wraps psycopg2 connection with convenient methods.
+    """
+    
+    def __init__(self, conn):
+        self.conn = conn
+    
+    def execute(self, query: str, params: tuple = None) -> None:
+        """Execute a query without returning results."""
+        with self.conn.cursor() as cur:
+            cur.execute(query, params)
+        self.conn.commit()
+    
+    def fetch_one(self, query: str, params: tuple = None) -> Optional[Dict[str, Any]]:
+        """Execute a query and return one row as dict."""
+        with self.conn.cursor() as cur:
+            cur.execute(query, params)
+            row = cur.fetchone()
+            return dict(row) if row else None
+    
+    def fetch_all(self, query: str, params: tuple = None) -> List[Dict[str, Any]]:
+        """Execute a query and return all rows as list of dicts."""
+        with self.conn.cursor() as cur:
+            cur.execute(query, params)
+            rows = cur.fetchall()
+            return [dict(row) for row in rows]
+    
+    def insert_returning(self, query: str, params: tuple = None) -> Optional[Dict[str, Any]]:
+        """Execute an INSERT with RETURNING and return the row."""
+        with self.conn.cursor() as cur:
+            cur.execute(query, params)
+            row = cur.fetchone()
+            self.conn.commit()
+            return dict(row) if row else None
+    
+    def commit(self):
+        """Commit the current transaction."""
+        self.conn.commit()
+    
+    def rollback(self):
+        """Rollback the current transaction."""
+        self.conn.rollback()
+
+
+def get_database(conn = Depends(get_db_connection)) -> Database:
+    """
+    Get a Database helper instance.
+    
+    Usage in routes:
+        @router.get("/items")
+        def list_items(db: Database = Depends(get_database)):
+            return db.fetch_all("SELECT * FROM items")
+    """
+    return Database(conn)

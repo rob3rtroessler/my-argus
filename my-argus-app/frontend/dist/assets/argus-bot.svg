@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Argus Bot - Cute eye on legs helper mascot -->
+  
+  <!-- Body/Head (the eye) -->
+  <circle cx="12" cy="10" r="7" stroke="currentColor" stroke-width="2" fill="none"/>
+  
+  <!-- Pupil -->
+  <circle cx="12" cy="10" r="2.5" fill="currentColor"/>
+  
+  <!-- Legs -->
+  <line x1="9" y1="17" x2="8" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="15" y1="17" x2="16" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  
+  <!-- Little feet -->
+  <circle cx="8" cy="22" r="1" fill="currentColor"/>
+  <circle cx="16" cy="22" r="1" fill="currentColor"/>
+</svg>

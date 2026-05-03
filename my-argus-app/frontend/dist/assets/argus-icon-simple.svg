@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Argus AI Icon (Simple) - Minimal eye with scan lines -->
+  
+  <!-- Eye shape -->
+  <path 
+    d="M12 5C6.5 5 2 12 2 12s4.5 7 10 7 10-7 10-7-4.5-7-10-7z" 
+    stroke="currentColor" 
+    stroke-width="2" 
+    stroke-linecap="round"
+    fill="none"
+  />
+  
+  <!-- Iris -->
+  <circle cx="12" cy="12" r="3" fill="currentColor"/>
+  
+  <!-- Scan line accent (AI processing) -->
+  <line x1="12" y1="2" x2="12" y2="5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="12" y1="19" x2="12" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg>

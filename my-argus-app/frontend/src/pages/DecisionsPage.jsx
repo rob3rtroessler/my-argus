@@ -19,9 +19,9 @@ const DecisionsPage = () => {
   const navigate = useNavigate();
   
   const [runs, setRuns] = useState([]);
-  const [pendingDecisions, setPendingDecisions] = useState([]); // Only pending decisions
-  const [runDecisions, setRunDecisions] = useState([]); // All decisions for selected run
-  const [selectedRunId, setSelectedRunId] = useState(null); // null = all pending view
+  const [allDecisions, setAllDecisions] = useState([]); // All decisions (pending, accepted, rejected)
+  const [runDecisions, setRunDecisions] = useState([]); // Decisions for selected run
+  const [selectedRunId, setSelectedRunId] = useState(null); // null = all decisions view
   const [expandedRunId, setExpandedRunId] = useState(null);
   const [expandedDecisionId, setExpandedDecisionId] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,7 +49,7 @@ const DecisionsPage = () => {
     try {
       const [runsResult, decisionsResult] = await Promise.all([
         argusApi.getRuns(20),
-        argusApi.getPendingDecisions(),
+        argusApi.getDecisions(100), // Get ALL decisions (pending, accepted, rejected)
       ]);
       
       // Dedupe runs
@@ -59,8 +59,14 @@ const DecisionsPage = () => {
           runsMap.set(run.run_id, run);
         }
       });
-      setRuns(Array.from(runsMap.values()));
-      setPendingDecisions(decisionsResult.decisions || []);
+      const runsList = Array.from(runsMap.values());
+      setRuns(runsList);
+      setAllDecisions(decisionsResult.decisions || []);
+      
+      // Default to the most recent run if there is one
+      if (runsList.length > 0 && !selectedRunId) {
+        setSelectedRunId(runsList[0].run_id);
+      }
     } catch (err) {
       console.error('[DecisionsPage] Failed to fetch:', err);
       setError(err.message || 'Failed to load');
@@ -104,12 +110,17 @@ const DecisionsPage = () => {
   // Get the decisions to display based on selection
   const displayDecisions = useMemo(() => {
     if (selectedRunId) {
-      // Show ALL decisions for the selected run (including accepted/rejected)
+      // Show decisions for the selected run
       return runDecisions;
     }
-    // Show only pending decisions when "All Pending" is selected
-    return pendingDecisions;
-  }, [selectedRunId, runDecisions, pendingDecisions]);
+    // Show ALL decisions when "All Decisions" is selected
+    return allDecisions;
+  }, [selectedRunId, runDecisions, allDecisions]);
+
+  // Count pending decisions (for the sidebar badge)
+  const pendingDecisions = useMemo(() => {
+    return allDecisions.filter(d => d.user_action === 'pending' || !d.user_action);
+  }, [allDecisions]);
 
   // Count pending decisions by run (for the sidebar badge)
   const pendingCountByRun = useMemo(() => {
@@ -176,19 +187,16 @@ const DecisionsPage = () => {
         console.log('[DecisionsPage] Tracked accepted decision:', decision.action, decision.entity_type);
       }
       
-      // Remove from pending list
-      setPendingDecisions(prev => prev.filter(d => d.decision_id !== decisionId));
+      // Update decision in all lists with new status
+      const updateDecision = (d) => 
+        d.decision_id === decisionId 
+          ? { ...d, user_action: action, status: action, entity_id: result.entity_id || d.entity_id }
+          : d;
       
-      // Update the run decisions list with new status
+      setAllDecisions(prev => prev.map(updateDecision));
+      
       if (selectedRunId) {
-        setRunDecisions(prev => prev.map(d => 
-          d.decision_id === decisionId 
-            ? { ...d, status: action, entity_id: result.entity_id || d.entity_id }
-            : d
-        ));
-      } else if (decision?.run_id) {
-        // Auto-select the run so user can see all decisions including the just-actioned one
-        setSelectedRunId(decision.run_id);
+        setRunDecisions(prev => prev.map(updateDecision));
       }
     } catch (err) {
       console.error('[DecisionsPage] Action failed:', err);
@@ -197,27 +205,50 @@ const DecisionsPage = () => {
     }
   };
 
-  // Get status style
-  const getStatusStyle = (status) => {
-    switch (status) {
+  // Get status style (user_action field from DB)
+  const getStatusStyle = (userAction) => {
+    switch (userAction) {
       case 'accepted': return { bg: '#dcfce7', color: '#166534', icon: 'bi-check-circle-fill', label: 'Accepted' };
       case 'rejected': return { bg: '#fee2e2', color: '#991b1b', icon: 'bi-x-circle-fill', label: 'Rejected' };
+      case 'modified': return { bg: '#dbeafe', color: '#1e40af', icon: 'bi-pencil-fill', label: 'Modified' };
       default: return { bg: '#fef3c7', color: '#92400e', icon: 'bi-clock', label: 'Pending' };
     }
   };
 
-  // Format time
+  // Format time - handle timestamps that may not have timezone info
   const formatTimeAgo = (isoString) => {
     if (!isoString) return '';
-    const date = new Date(isoString);
+    
+    // Ensure the timestamp is treated as UTC if no timezone specified
+    let dateStr = isoString;
+    if (!dateStr.endsWith('Z') && !dateStr.includes('+') && !dateStr.includes('-', 10)) {
+      dateStr = dateStr + 'Z';
+    }
+    
+    const date = new Date(dateStr);
+    
+    // Check if date is valid
+    if (isNaN(date.getTime())) {
+      console.warn('[DecisionsPage] Invalid date:', isoString);
+      return '';
+    }
+    
     const now = new Date();
     const diffMs = now - date;
+    
+    // Handle future dates (shouldn't happen but just in case)
+    if (diffMs < 0) {
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
     
     if (diffMins < 1) return 'just now';
     if (diffMins < 60) return `${diffMins}m ago`;
     if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
@@ -232,9 +263,19 @@ const DecisionsPage = () => {
   // Action badge styles
   const getActionStyle = (action) => {
     switch (action) {
+      // Task actions
       case 'create': return { bg: '#dcfce7', color: '#166534', icon: 'bi-plus-circle' };
-      case 'optimize': return { bg: '#dbeafe', color: '#1e40af', icon: 'bi-arrow-repeat' };
-      case 'archive': return { bg: '#fef3c7', color: '#92400e', icon: 'bi-archive' };
+      case 'optimize': return { bg: '#dbeafe', color: '#1e40af', icon: 'bi-sliders' };
+      case 'archive': return { bg: '#f3e8ff', color: '#7c3aed', icon: 'bi-archive' };
+      
+      // Event actions
+      case 'create_event': return { bg: '#fef3c7', color: '#92400e', icon: 'bi-calendar-plus' };
+      
+      // Message actions
+      case 'draft_response': return { bg: '#e0f2fe', color: '#0369a1', icon: 'bi-reply' };
+      case 'extract_tasks': return { bg: '#f0fdf4', color: '#15803d', icon: 'bi-list-task' };
+      case 'flag_message': return { bg: '#fef9c3', color: '#a16207', icon: 'bi-flag' };
+      
       default: return { bg: '#f3f4f6', color: '#374151', icon: 'bi-question-circle' };
     }
   };
@@ -269,9 +310,7 @@ const DecisionsPage = () => {
         {/* Decisions Tile - Main content on left */}
         <div className="decisions-queue-tile tile">
           <div className="tile-header">
-            <span className="tile-title">
-              {selectedRunId ? 'Run Decisions' : 'Pending Decisions'}
-            </span>
+            <span className="tile-title">Decisions</span>
             <span className="tile-count">{displayDecisions.length}</span>
           </div>
           
@@ -284,22 +323,22 @@ const DecisionsPage = () => {
             ) : displayDecisions.length === 0 ? (
               <div className="decisions-empty-state">
                 <ArgusIcon size={48} variant="inactive" />
-                <h4>All caught up!</h4>
-                <p>{selectedRunId ? 'No decisions for this run.' : 'No pending decisions to review.'}</p>
+                <h4>No decisions yet</h4>
+                <p>{selectedRunId ? 'No decisions for this run.' : 'Run "Go Argus" to generate AI decisions.'}</p>
               </div>
             ) : (
               displayDecisions.map(decision => {
                 const actionStyle = getActionStyle(decision.action);
                 const entityTypeStyle = getEntityTypeStyle(decision.entity_type);
-                const statusStyle = getStatusStyle(decision.status);
+                const statusStyle = getStatusStyle(decision.user_action);
                 const entity = decision.proposed_entity || {};
                 const changes = decision.changes || [];
                 const isActioning = actioningId === decision.decision_id;
                 const scopeColor = getScopeColorById(decision.scope_id);
                 const isExpanded = expandedDecisionId === decision.decision_id;
                 const certaintyPct = Math.round((decision.certainty || 0.5) * 100);
-                const isPending = !decision.status || decision.status === 'pending';
-                const isAccepted = decision.status === 'accepted';
+                const isPending = !decision.user_action || decision.user_action === 'pending';
+                const isAccepted = decision.user_action === 'accepted';
                 const hasEntityId = !!decision.entity_id;
                 
                 return (
@@ -430,8 +469,58 @@ const DecisionsPage = () => {
                           <p>{decision.reasoning_summary}</p>
                         </div>
 
-                        {/* Changes */}
-                        {changes.length > 0 && (
+                        {/* Draft Response Preview - for draft_response action */}
+                        {decision.action === 'draft_response' && (
+                          <div className="decision-draft-preview">
+                            <div className="draft-header">
+                              <i className="bi bi-envelope-paper"></i>
+                              <span>Draft Response</span>
+                              {entity.tone && <span className="draft-tone-badge">{entity.tone}</span>}
+                              {/* View original message button */}
+                              <button 
+                                className="draft-view-message-btn"
+                                onClick={() => {
+                                  const messageId = decision.entity_id || entity.source_message_id || entity.message_id;
+                                  if (messageId) {
+                                    navigate(`/messages?messageId=${messageId}`);
+                                  }
+                                }}
+                                title="View original message"
+                              >
+                                <i className="bi bi-envelope-open"></i>
+                                View Message
+                              </button>
+                            </div>
+                            {entity.subject && (
+                              <div className="draft-subject">
+                                <strong>Subject:</strong> {entity.subject}
+                              </div>
+                            )}
+                            <div className="draft-body-preview">
+                              {entity.body || entity.draft_body || 'No draft body available'}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Extracted Tasks Preview - for extract_tasks action */}
+                        {decision.action === 'extract_tasks' && entity.action_items_extracted?.length > 0 && (
+                          <div className="decision-extracted-tasks">
+                            <div className="extracted-header">
+                              <i className="bi bi-list-task"></i>
+                              <span>Tasks to Create ({entity.action_items_extracted.length})</span>
+                            </div>
+                            <ul className="extracted-tasks-list">
+                              {entity.action_items_extracted.map((item, idx) => (
+                                <li key={idx}>
+                                  {typeof item === 'string' ? item : item.title || item.description}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Changes - for optimize/update actions */}
+                        {changes.length > 0 && decision.action !== 'draft_response' && (
                           <div className="decision-changes-compact">
                             <div className="changes-header">Changes</div>
                             <div className="changes-grid">
@@ -478,17 +567,22 @@ const DecisionsPage = () => {
           </div>
           
           <div className="tile-body runs-list">
-            {/* "All Pending" option */}
+            {/* "All Decisions" option */}
             <div 
               className={`run-item ${selectedRunId === null ? 'selected' : ''}`}
               onClick={() => setSelectedRunId(null)}
             >
               <div className="run-icon all">
-                <i className="bi bi-inbox"></i>
+                <i className="bi bi-list-check"></i>
               </div>
               <div className="run-info">
-                <div className="run-title">All Pending</div>
-                <div className="run-meta">{pendingDecisions.length} decisions</div>
+                <div className="run-title">All Decisions</div>
+                <div className="run-meta">
+                  {allDecisions.length} total
+                  {pendingDecisions.length > 0 && (
+                    <span className="run-pending-badge">{pendingDecisions.length} pending</span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -519,7 +613,7 @@ const DecisionsPage = () => {
                         }
                       </div>
                       <div className="run-meta">
-                        <span>{formatTimeAgo(run.created_at)}</span>
+                        <span>{formatTimeAgo(run.started_at || run.created_at)}</span>
                         {pendingCount > 0 && (
                           <span className="run-pending-badge">{pendingCount} pending</span>
                         )}
@@ -539,29 +633,45 @@ const DecisionsPage = () => {
                   {/* Expanded run details */}
                   {isExpanded && (
                     <div className="run-details">
-                      <div className="run-detail-row">
-                        <span className="run-detail-label">Tasks analyzed</span>
-                        <span className="run-detail-value">{run.task_count || 0}</span>
+                      {/* Summary */}
+                      {run.session_summary && (
+                        <div className="run-summary-text">
+                          {run.session_summary}
+                        </div>
+                      )}
+                      
+                      {/* Stats grid */}
+                      <div className="run-stats-grid">
+                        <div className="run-stat">
+                          <i className="bi bi-list-task"></i>
+                          <span>{run.task_count || 0} tasks</span>
+                        </div>
+                        <div className="run-stat">
+                          <i className="bi bi-check2-all"></i>
+                          <span>{run.decision_count || 0} decisions</span>
+                        </div>
+                        <div className="run-stat">
+                          <i className="bi bi-cpu"></i>
+                          <span>{run.total_tokens?.toLocaleString() || '-'} tokens</span>
+                        </div>
+                        <div className="run-stat">
+                          <i className="bi bi-clock"></i>
+                          <span>{run.ai_response_time_ms ? `${(run.ai_response_time_ms / 1000).toFixed(1)}s` : '-'}</span>
+                        </div>
                       </div>
-                      <div className="run-detail-row">
-                        <span className="run-detail-label">Decisions made</span>
-                        <span className="run-detail-value">{run.decision_count || 0}</span>
-                      </div>
+                      
+                      {/* Additional details */}
                       <div className="run-detail-row">
                         <span className="run-detail-label">Model</span>
                         <span className="run-detail-value">{run.ai_model || 'Claude'}</span>
-                      </div>
-                      <div className="run-detail-row">
-                        <span className="run-detail-label">Tokens</span>
-                        <span className="run-detail-value">{run.total_tokens?.toLocaleString() || '-'}</span>
                       </div>
                       <div className="run-detail-row">
                         <span className="run-detail-label">Cost</span>
                         <span className="run-detail-value">${parseFloat(run.estimated_cost_usd || 0).toFixed(4)}</span>
                       </div>
                       <div className="run-detail-row">
-                        <span className="run-detail-label">Duration</span>
-                        <span className="run-detail-value">{run.ai_response_time_ms ? `${(run.ai_response_time_ms / 1000).toFixed(1)}s` : '-'}</span>
+                        <span className="run-detail-label">Run ID</span>
+                        <span className="run-detail-value run-id-mono">{run.run_id.slice(0, 8)}</span>
                       </div>
                     </div>
                   )}

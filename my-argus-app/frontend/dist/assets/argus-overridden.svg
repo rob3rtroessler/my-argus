@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Argus Overridden - User took control (manual_override) -->
+  
+  <!-- Antenna (slightly bent/confused) -->
+  <path d="M12 2.5 Q13 3 12.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+  
+  <!-- Body/Head (eye-shaped) -->
+  <path 
+    d="M4 10c0 0 3.5-4.5 8-4.5s8 4.5 8 4.5-3.5 4.5-8 4.5-8-4.5-8-4.5z" 
+    stroke="currentColor" 
+    stroke-width="2" 
+    fill="none"
+    stroke-linejoin="round"
+  />
+  
+  <!-- X'd out eye (user took over) -->
+  <line x1="10" y1="8" x2="14" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="14" y1="8" x2="10" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  
+  <!-- Arms (shrugging/hands up) -->
+  <line x1="4.5" y1="10" x2="1.5" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="19.5" y1="10" x2="22.5" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  
+  <!-- Legs -->
+  <line x1="9.5" y1="14.5" x2="7.5" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="14.5" y1="14.5" x2="16.5" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  
+  <!-- Feet -->
+  <line x1="6" y1="20" x2="8.5" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="15.5" y1="20" x2="18" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg>

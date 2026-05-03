@@ -115,6 +115,35 @@ export const spheresApi = {
   create: async (sphere) => {
     return api.post('/spheres', sphere);
   },
+
+  /**
+   * Update a sphere
+   */
+  update: async (sphereId, updates) => {
+    return api.patch(`/spheres/${sphereId}`, updates);
+  },
+
+  /**
+   * Delete a sphere (archive by default)
+   */
+  delete: async (sphereId, hardDelete = false) => {
+    return api.delete(`/spheres/${sphereId}`, { params: { hard_delete: hardDelete } });
+  },
+};
+
+
+// ===================
+// COUNTS API
+// ===================
+
+export const countsApi = {
+  /**
+   * Get entity counts (emails, tasks) grouped by scope and sphere.
+   * Returns: { byScope, bySphere, unclassified, total }
+   */
+  getAll: async () => {
+    return api.get('/counts');
+  },
 };
 
 
@@ -149,6 +178,20 @@ export const scopesApi = {
   },
 
   /**
+   * Update a scope
+   */
+  update: async (scopeId, updates) => {
+    return api.patch(`/scopes/${scopeId}`, updates);
+  },
+
+  /**
+   * Delete a scope (archive by default)
+   */
+  delete: async (scopeId, hardDelete = false) => {
+    return api.delete(`/scopes/${scopeId}`, { params: { hard_delete: hardDelete } });
+  },
+
+  /**
    * Get task stats for all scopes
    */
   getStats: async () => {
@@ -174,6 +217,63 @@ export const statsApi = {
    */
   getSphereStats: async () => {
     return api.get('/spheres/stats');
+  },
+};
+
+
+// ===================
+// ARGUS AI API
+// ===================
+
+// ===================
+// EVENTS API
+// ===================
+
+export const eventsApi = {
+  /**
+   * Get all events with optional filters
+   */
+  getAll: async (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.status) params.append('status', filters.status);
+    if (filters.sphere_id) params.append('sphere_id', filters.sphere_id);
+    if (filters.scope_id) params.append('scope_id', filters.scope_id);
+    if (filters.event_type) params.append('event_type', filters.event_type);
+    if (filters.start_after) params.append('start_after', filters.start_after);
+    if (filters.start_before) params.append('start_before', filters.start_before);
+    if (filters.include_cancelled !== undefined) params.append('include_cancelled', filters.include_cancelled);
+    if (filters.limit) params.append('limit', filters.limit);
+    
+    const queryString = params.toString();
+    return api.get(`/events${queryString ? '?' + queryString : ''}`);
+  },
+
+  /**
+   * Get a single event by ID
+   */
+  getById: async (eventId) => {
+    return api.get(`/events/${eventId}`);
+  },
+
+  /**
+   * Create a new event
+   */
+  create: async (event) => {
+    return api.post('/events', event);
+  },
+
+  /**
+   * Update an existing event
+   */
+  update: async (eventId, updates) => {
+    return api.put(`/events/${eventId}`, updates);
+  },
+
+  /**
+   * Delete an event
+   */
+  delete: async (eventId) => {
+    return api.delete(`/events/${eventId}`);
   },
 };
 
@@ -314,6 +414,15 @@ export const argusApi = {
    */
   getRuns: async (limit = 50) => {
     return api.get(`/argus/runs?limit=${limit}`);
+  },
+
+  /**
+   * Get all decisions for the current user (pending, accepted, rejected)
+   * @param {number} limit - Max number of decisions to fetch (default 100)
+   * @returns {Promise<Object>} { decisions: [...], count: number }
+   */
+  getDecisions: async (limit = 100) => {
+    return api.get(`/argus/decisions?limit=${limit}`);
   },
 
   /**

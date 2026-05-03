@@ -19,14 +19,14 @@ class TaskBase(BaseModel):
     scope_id: Optional[str] = None
     
     # Scheduling
-    due_date: Optional[date] = None
+    due_date: Optional[datetime] = None  # Full datetime for deadline with time
     scheduled_start: Optional[datetime] = None
     scheduled_end: Optional[datetime] = None
     recurrence_rule: Optional[str] = None
     
     # Dependencies
-    parent_task_id: Optional[int] = None
-    blocked_by_task_ids: Optional[List[int]] = None
+    parent_task_id: Optional[str] = None
+    blocked_by_task_ids: Optional[List[str]] = None
     
     # Related items
     related_message_ids: Optional[List[str]] = None
@@ -61,12 +61,12 @@ class TaskUpdate(BaseModel):
     energy_level: Optional[str] = None
     sphere_id: Optional[str] = None
     scope_id: Optional[str] = None
-    due_date: Optional[date] = None
+    due_date: Optional[datetime] = None  # Full datetime for deadline with time
     scheduled_start: Optional[datetime] = None
     scheduled_end: Optional[datetime] = None
     recurrence_rule: Optional[str] = None
-    parent_task_id: Optional[int] = None
-    blocked_by_task_ids: Optional[List[int]] = None
+    parent_task_id: Optional[str] = None
+    blocked_by_task_ids: Optional[List[str]] = None
     related_message_ids: Optional[List[str]] = None
     related_note_ids: Optional[List[str]] = None
     related_event_ids: Optional[List[str]] = None
@@ -80,7 +80,7 @@ class TaskUpdate(BaseModel):
 
 class Task(TaskBase):
     """Full task model with DB fields."""
-    task_id: int
+    task_id: str
     user_id: int
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

@@ -32,6 +32,13 @@ from backend.routes.decisions import router as decisions_router
 from backend.routes.tasks import router as tasks_router
 from backend.routes.spheres import router as spheres_router
 from backend.routes.argus import router as argus_router
+from backend.routes.events import router as events_router
+from backend.routes.auth import router as auth_router
+from backend.routes.accounts import router as accounts_router
+from backend.routes.messages import router as messages_router
+from backend.routes.rules import router as rules_router
+from backend.routes.documents import router as documents_router
+from backend.routes.context import router as context_router
 from backend.middleware import add_middleware
 from backend.exceptions import register_exception_handlers
 
@@ -64,10 +71,17 @@ add_middleware(app)
 register_exception_handlers(app)
 
 # Include routers
+app.include_router(auth_router)  # Auth first (login/logout)
+app.include_router(accounts_router)  # Connected accounts
+app.include_router(messages_router)  # Synced emails
+app.include_router(documents_router)  # Linked Google Docs
 app.include_router(core_router)
 app.include_router(decisions_router)
 app.include_router(tasks_router)
+app.include_router(events_router)
 app.include_router(spheres_router)
+app.include_router(rules_router)  # Classification rules
+app.include_router(context_router)  # User context (values, principles, etc.)
 app.include_router(argus_router)
 
 

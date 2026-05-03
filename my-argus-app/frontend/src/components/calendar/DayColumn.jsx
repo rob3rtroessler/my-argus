@@ -15,6 +15,8 @@ const DayColumn = ({
   endHour = 22,
   hourHeight = 60,
   onItemClick,
+  onCreateEvent,
+  onItemDrop,
 }) => {
   const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
   const dayNum = date.getDate();
@@ -37,6 +39,8 @@ const DayColumn = ({
           endHour={endHour}
           hourHeight={hourHeight}
           onItemClick={onItemClick}
+          onCreateEvent={onCreateEvent}
+          onItemDrop={onItemDrop}
           isToday={isToday}
         />
       </div>

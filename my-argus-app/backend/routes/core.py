@@ -4,7 +4,7 @@ Core routes: health checks and user info.
 """
 from datetime import datetime
 from fastapi import APIRouter, Depends
-from backend.dependencies import get_auth_token, get_current_user, get_db_connection, User
+from backend.dependencies import get_current_user, get_db_connection, User
 from backend.queries.exec import run_sql
 
 router = APIRouter(tags=["core"])
@@ -26,7 +26,6 @@ async def health():
 
 @router.get("/api/health/db")
 async def health_db(
-    auth: dict = Depends(get_auth_token),
     conn=Depends(get_db_connection)
 ):
     """
@@ -34,11 +33,10 @@ async def health_db(
     Returns connection status and server timestamp.
     """
     try:
-        result = await run_sql(conn, "SELECT 1 as ok, current_timestamp() as ts", timeout_sec=10)
+        result = await run_sql(conn, "SELECT 1 as ok, CURRENT_TIMESTAMP as ts", timeout_sec=10)
         return {
             "status": "ok",
             "database": "connected",
-            "mode": auth["mode"],
             "server_time": result[0]["ts"] if result else None
         }
     except Exception as e:
@@ -55,7 +53,8 @@ async def me(user: User = Depends(get_current_user)):
     Return current user info.
     """
     return {
+        "user_id": user.user_id,
         "email": user.email,
-        "mode": user.mode,
+        "username": user.username,
         "authenticated": True
     }

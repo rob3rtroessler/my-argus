@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Argus Bot v4 - Super minimal walking eye -->
+  
+  <!-- The eye/body - filled for more presence -->
+  <circle cx="12" cy="9" r="6" stroke="currentColor" stroke-width="2" fill="none"/>
+  
+  <!-- Inner iris -->
+  <circle cx="12" cy="9" r="3" stroke="currentColor" stroke-width="1.5" fill="none"/>
+  
+  <!-- Pupil -->
+  <circle cx="12" cy="9" r="1.2" fill="currentColor"/>
+  
+  <!-- Simple stick legs -->
+  <line x1="9.5" y1="15" x2="8" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <line x1="14.5" y1="15" x2="16" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg>
